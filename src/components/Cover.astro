@@ -1,0 +1,22 @@
+---
+import { coverSvg } from '../lib/cover';
+
+interface Props {
+  id: string;
+  category: string;
+  region: string;
+  image?: string;
+  alt?: string;
+  logo?: string; // company logo shown as an avatar on the cover
+  logoAlt?: string;
+  class?: string;
+}
+const { id, category, region, image, alt = '', logo, logoAlt = '', class: cls = '' } = Astro.props;
+---
+
+<div class:list={['cover', cls, { 'has-logo': !!logo && !image }]}>
+  {image ? <img src={image} alt={alt} loading="lazy" decoding="async" /> : <Fragment set:html={coverSvg(id, category, region)} />}
+  {logo && !image && (
+    <span class="cover-logo"><img src={logo} alt={logoAlt} loading="lazy" decoding="async" /></span>
+  )}
+</div>

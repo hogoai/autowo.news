@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import { CATEGORIES, label, TOPIC, REGION_LIST, FOCUS_REGIONS, ucfirst } from '../../consts';
+import { getArticles } from '../../lib/content';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((category) => ({ params: { category } }));
+}
+
+const { category } = Astro.params as { category: string };
+const name = label(category);
+const entries = (await getArticles()).filter((a) => a.data.category === category);
+---
+
+<Base title={`${ucfirst(TOPIC)} ${name}`} description={`${TOPIC} ${name.toLowerCase()} news from ${REGION_LIST}.`}>
+  <h1>{name}</h1>
+  <p class="lead">{ucfirst(TOPIC)} {name.toLowerCase()} coverage from {REGION_LIST}.</p>
+  <div class="badges" style="margin-bottom:24px">
+    {FOCUS_REGIONS.map(({ id: r }) => (
+      <a class:list={['badge', r]} href={`/region/${r}/`}>{label(r)}</a>
+    ))}
+  </div>
+  <ArticleList entries={entries} />
+</Base>

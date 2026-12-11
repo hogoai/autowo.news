@@ -1,0 +1,230 @@
+# Sveltia CMS configuration TEMPLATE. Served at /admin/config.yml by src/pages/admin/config.yml.ts,
+# which fills in everything site-specific (repo, URLs, regions, categories, directory facets)
+# from src/site.config.ts. Edit field labels and widgets here; keep fields in step with
+# src/content.config.ts. Every save in the editor is a commit to main, which triggers "Build and deploy".
+
+backend:
+  name: github
+  repo: OWNER/REPO # filled in from site.config
+  branch: main
+  commit_messages:
+    create: "Create {{collection}} “{{slug}}” (admin)"
+    update: "Update {{collection}} “{{slug}}” (admin)"
+    delete: "Delete {{collection}} “{{slug}}” (admin)"
+    uploadMedia: "Upload “{{path}}” (admin)"
+    deleteMedia: "Delete “{{path}}” (admin)"
+
+site_url: https://example.com # filled in
+display_url: https://example.com # filled in
+logo_url: /favicon.svg
+
+media_folder: public/images/news
+public_folder: /images/news
+
+# Leave empty optional fields out of the file, so Astro's schema accepts it.
+output:
+  omit_empty_optional_fields: true
+
+slug:
+  encoding: ascii
+  clean_accents: true
+
+collections:
+  - name: news
+    label: News & reviews
+    label_singular: Article
+    folder: src/content/news
+    extension: md
+    format: frontmatter
+    create: true
+    delete: true
+    slug: "{{slug}}"
+    identifier_field: title
+    summary: "{{title}} — {{date | date('YYYY-MM-DD')}}"
+    sortable_fields:
+      fields: [date, title]
+      default: { field: date, direction: descending }
+    view_filters:
+      - { label: Europe, field: region, pattern: europe }
+      - { label: US, field: region, pattern: us }
+      - { label: China, field: region, pattern: china }
+      - { label: Reviews, field: kind, pattern: review }
+      - { label: Weekly, field: kind, pattern: weekly }
+      - { label: Drafts, field: draft, pattern: true }
+    preview_path: "news/{{slug}}/"
+    fields:
+      - { name: title, label: Title, widget: string, minlength: 5 }
+      - { name: description, label: "Summary (20–300 characters, for cards, SEO and RSS)", widget: text, minlength: 20, maxlength: 300 }
+      - { name: date, label: Publish date, widget: datetime }
+      - { name: updated, label: "Updated (only after a substantive change)", widget: datetime, required: false }
+      - { name: kind, label: Type, widget: select, default: news, options: [{ label: "News", value: news }, { label: "Product launch", value: launch }, { label: "Review", value: review }, { label: "Weekly", value: weekly }, { label: "Technology", value: technology }] }
+      - { name: category, label: Category, widget: select, options: [{ label: "Models", value: models }, { label: "Products", value: products }, { label: "Robotics", value: robotics }, { label: "Industrial AI", value: industry }, { label: "Compute & Chips", value: compute }, { label: "Funding", value: funding }, { label: "Policy", value: policy }, { label: "Research", value: research }] }
+      - { name: region, label: Region, widget: select, options: [{ label: "Europe", value: europe }, { label: "US", value: us }, { label: "China", value: china }, { label: "Global", value: global }] }
+      - { name: tags, label: Tags, widget: list, required: false, hint: "Company, product and topic names" }
+      - name: keyPoints
+        label: "Key takeaways (3–5)"
+        widget: list
+        required: false
+        field: { name: point, label: Point, widget: text }
+      - name: facts
+        label: "At a glance (4–6 rows)"
+        widget: list
+        required: false
+        summary: "{{fields.label}}: {{fields.value}}"
+        fields:
+          - { name: label, label: Label, widget: string }
+          - { name: value, label: Value, widget: string }
+      - name: sources
+        label: "Sources (at least one URL, primary source first)"
+        widget: list
+        min: 1
+        field: { name: url, label: URL, widget: string, pattern: ["^https?://", "Must be a full URL starting with http(s)://"] }
+      - name: tools
+        label: Tools in this story
+        widget: relation
+        collection: tools
+        value_field: "{{slug}}"
+        search_fields: [name, company]
+        display_fields: [name]
+        multiple: true
+        required: false
+      - name: reviewOf
+        label: "Reviews only: the tool this review tests"
+        widget: relation
+        collection: tools
+        value_field: "{{slug}}"
+        search_fields: [name, company]
+        display_fields: [name]
+        required: false
+      - { name: logoDomain, label: "Company logo domain (e.g. nvidia.com)", widget: string, required: false }
+      - { name: image, label: "Cover image (own or licensed only)", widget: image, required: false }
+      - { name: imageAlt, label: Cover image description (alt text), widget: string, required: false }
+      - { name: imageCredit, label: "Image credit (e.g. Photo: aiwo.news)", widget: string, required: false }
+      - { name: author, label: Author, widget: string, default: aiwo.news Newsroom }
+      - { name: issue, label: "Weekly: issue number", widget: number, value_type: int, required: false }
+      - { name: weekStart, label: "Weekly: first day covered (Monday)", widget: datetime, time_format: false, format: YYYY-MM-DD, required: false }
+      - { name: weekEnd, label: "Weekly: last day covered", widget: datetime, time_format: false, format: YYYY-MM-DD, required: false }
+      - name: picks
+        label: "Weekly: top stories of the week (5)"
+        widget: list
+        required: false
+        summary: "{{fields.title}}"
+        fields:
+          - { name: title, label: Title, widget: string }
+          - { name: href, label: "Link (e.g. /news/slug/)", widget: string }
+          - { name: region, label: Region, widget: select, options: [{ label: "Europe", value: europe }, { label: "US", value: us }, { label: "China", value: china }, { label: "Global", value: global }] }
+          - { name: summary, label: One-sentence summary, widget: text }
+      - { name: verdict, label: "Verdict (reviews only)", widget: text, required: false }
+      - { name: pros, label: "Pros (reviews only)", widget: list, required: false }
+      - { name: cons, label: "Cons (reviews only)", widget: list, required: false }
+      - { name: sponsored, label: "Sponsored (paid content)", widget: boolean, default: false }
+      - { name: affiliated, label: "Our own / related product (shows a disclosure)", widget: boolean, default: false }
+      - { name: draft, label: "Draft (not published)", widget: boolean, default: false }
+      - { name: body, label: "Article (550–900 words for news; see docs/article-template.md)", widget: markdown }
+
+  - name: tools
+    label: AI tools
+    label_singular: Tool
+    folder: src/content/tools
+    extension: md
+    format: frontmatter
+    create: true
+    delete: true
+    slug: "{{slug}}"
+    identifier_field: name
+    summary: "{{name}} ({{company}})"
+    sortable_fields:
+      fields: [name, updated]
+      default: { field: name, direction: ascending }
+    preview_path: "tools/{{slug}}/"
+    media_folder: /public/logos
+    public_folder: /logos
+    fields:
+      - { name: name, label: Name, widget: string }
+      - { name: tagline, label: "Tagline (max 90 characters)", widget: string, maxlength: 90, required: false }
+      - { name: description, label: "One-line pitch (20–200 characters)", widget: text, minlength: 20, maxlength: 200 }
+      - { name: website, label: Website, widget: string, pattern: ["^https?://", "Must be a full URL"] }
+      - { name: company, label: Company, widget: string }
+      - { name: country, label: "Country (e.g. China, France, United States)", widget: string }
+      - { name: region, label: Region, widget: select, options: [{ label: "Europe", value: europe }, { label: "US", value: us }, { label: "China", value: china }, { label: "Global", value: global }] }
+      - { name: category, label: Category, widget: select, options: [{ label: "Chat & Assistants", value: chat }, { label: "AI Search", value: search }, { label: "Agents & Automation", value: agents }, { label: "Office & Productivity", value: productivity }, { label: "Writing & Translation", value: writing }, { label: "Image & Design", value: image }, { label: "Video", value: video }, { label: "Voice & Audio", value: audio }, { label: "Coding", value: coding }, { label: "AI Data & Training", value: data-training }, { label: "AI Infrastructure", value: infrastructure }, { label: "Learning & Research", value: education }, { label: "Marketing & Sales", value: marketing }, { label: "Industry AI", value: industries }] }
+      - { name: subcategory, label: "Sub-category (must belong to the category)", widget: select, required: false, options: [{ label: "Chat › AI assistants", value: ai-assistants }, { label: "Chat › Multi-model chat", value: multi-model-chat }, { label: "Search › Answer engines", value: answer-engines }, { label: "Search › Search APIs for AI", value: search-apis }, { label: "Agents › General-purpose agents", value: general-agents }, { label: "Agents › Agent platforms", value: agent-platforms }, { label: "Agents › Workflow automation", value: workflow-automation }, { label: "Productivity › Meeting notes", value: meeting-notes }, { label: "Productivity › Presentations", value: presentations }, { label: "Productivity › Office suites", value: office-suites }, { label: "Productivity › Email & desktop", value: email-and-desktop }, { label: "Writing › Writing assistants", value: writing-assistants }, { label: "Writing › Translation", value: translation }, { label: "Image › Image generators", value: image-generators }, { label: "Image › Design", value: design }, { label: "Image › Photo editing", value: photo-editing }, { label: "Video › Video generators", value: video-generators }, { label: "Video › AI avatars", value: ai-avatars }, { label: "Video › Video editing", value: video-editing }, { label: "Audio › Voice generation", value: voice-generation }, { label: "Audio › Music", value: music }, { label: "Audio › Speech recognition", value: speech-recognition }, { label: "Coding › AI code editors", value: ai-editors }, { label: "Coding › Code assistants", value: code-assistants }, { label: "Coding › Coding agents", value: coding-agents }, { label: "Coding › App builders", value: app-builders }, { label: "Coding › Developer platforms", value: developer-platforms }, { label: "Data & Training › Data collection & annotation", value: data-annotation }, { label: "Data & Training › Human feedback & evaluation", value: human-feedback }, { label: "Data & Training › Expert AI workforce", value: expert-workforce }, { label: "Infrastructure › Model inference & hosting", value: model-inference }, { label: "Infrastructure › AI compute & deployment", value: ai-compute }, { label: "Infrastructure › Model APIs & routing", value: model-routing }, { label: "Learning › Research assistants", value: research-assistants }, { label: "Learning › AI notebooks", value: ai-notebooks }, { label: "Learning › AI tutors & learning apps", value: ai-tutors }, { label: "Marketing › Content & SEO", value: content-and-seo }, { label: "Marketing › Email & campaigns", value: campaigns }, { label: "Marketing › Sales & CRM", value: sales }, { label: "Marketing › Customer service agents", value: customer-service }, { label: "Marketing › E-commerce & sourcing", value: ecommerce }, { label: "Industry › Healthcare AI", value: healthcare }, { label: "Industry › Legal AI", value: legal }, { label: "Industry › Finance AI", value: finance }, { label: "Industry › Industrial AI", value: industrial }] }
+      - { name: pricing, label: Pricing, widget: select, options: [{ label: "free", value: free }, { label: "freemium", value: freemium }, { label: "paid", value: paid }] }
+      - { name: platforms, label: Platforms, widget: select, multiple: true, min: 1, options: [{ label: "web", value: web }, { label: "mac", value: mac }, { label: "windows", value: windows }, { label: "ios", value: ios }, { label: "android", value: android }, { label: "api", value: api }] }
+      - { name: tags, label: Tags, widget: list, required: false }
+      - { name: updated, label: Facts last checked, widget: datetime, time_format: false, format: YYYY-MM-DD }
+      - { name: founded, label: Founded, widget: string, required: false }
+      - { name: headquarters, label: Headquarters, widget: string, required: false }
+      - { name: startingPrice, label: Starting price, widget: string, required: false }
+      - { name: openSource, label: Open source / open weights, widget: boolean, required: false }
+      - { name: logoDomain, label: "Logo domain (if different from website)", widget: string, required: false }
+      - { name: logo, label: "Official logo (press kit / with permission only)", widget: image, required: false }
+      - { name: bestFor, label: Best for, widget: list, required: false }
+      - name: features
+        label: Key features
+        widget: list
+        required: false
+        summary: "{{fields.name}}"
+        fields:
+          - { name: name, label: Feature, widget: string }
+          - { name: description, label: Description, widget: text }
+      - name: useCases
+        label: Use cases
+        widget: list
+        required: false
+        summary: "{{fields.title}}"
+        fields:
+          - { name: title, label: Title, widget: string }
+          - { name: description, label: Description, widget: text }
+      - name: plans
+        label: Pricing plans
+        widget: list
+        required: false
+        summary: "{{fields.name}} — {{fields.price}}"
+        fields:
+          - { name: name, label: Plan, widget: string }
+          - { name: price, label: Price, widget: string }
+          - { name: notes, label: Notes, widget: list, required: false }
+      - { name: pricingNote, label: Pricing note, widget: text, required: false }
+      - { name: pros, label: Pros, widget: list, required: false }
+      - { name: cons, label: Cons, widget: list, required: false }
+      - name: gettingStarted
+        label: Getting started (steps)
+        widget: list
+        required: false
+        field: { name: step, label: Step, widget: text }
+      - name: audiences
+        label: Who it is for
+        widget: list
+        required: false
+        summary: "{{fields.name}}"
+        fields:
+          - { name: name, label: Audience, widget: string }
+          - { name: description, label: Description, widget: text }
+      - name: faq
+        label: FAQ
+        widget: list
+        required: false
+        summary: "{{fields.q}}"
+        fields:
+          - { name: q, label: Question, widget: string }
+          - { name: a, label: Answer, widget: text }
+      - name: alternatives
+        label: Alternatives
+        widget: relation
+        collection: tools
+        value_field: "{{slug}}"
+        search_fields: [name, company]
+        display_fields: [name]
+        multiple: true
+        required: false
+      - name: sources
+        label: Sources used to check the facts
+        widget: list
+        required: false
+        field: { name: url, label: URL, widget: string, pattern: ["^https?://", "Must be a full URL"] }
+      - { name: sponsored, label: "Sponsored (paid listing)", widget: boolean, default: false }
+      - { name: affiliated, label: "Our own / related product", widget: boolean, default: false }
+      - { name: featured, label: Featured on homepage, widget: boolean, default: false }
+      - { name: draft, label: "Draft (not published)", widget: boolean, default: false }
+      - { name: body, label: Overview, widget: markdown, required: false }

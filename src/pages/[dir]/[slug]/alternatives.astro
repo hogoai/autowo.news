@@ -1,0 +1,109 @@
+---
+// /tools/<id>/alternatives/: similar tools compared side by side (built when there are at least 3).
+import Base from '../../../layouts/Base.astro';
+import ToolCard from '../../../components/ToolCard.astro';
+import ToolLogo from '../../../components/ToolLogo.astro';
+import { label, DIR, REGION_LIST, ucfirst } from '../../../consts';
+import { getTools, subcategoriesInUse } from '../../../lib/content';
+import { toolAlternatives } from '../../../lib/related';
+import { domainOf } from '../../../lib/logo';
+
+export async function getStaticPaths() {
+  const tools = await getTools();
+  return tools
+    .map((tool) => ({ params: { dir: DIR.slug, slug: tool.id }, props: { tool, alternatives: toolAlternatives(tool, tools) } }))
+    .filter((p) => p.props.alternatives.length >= 3);
+}
+
+const { tool, alternatives } = Astro.props;
+const d = tool.data;
+const all = await getTools();
+const sub = subcategoriesInUse(d.category, all).find((s) => s.id === d.subcategory);
+const kind = (sub ? sub.label : label(d.category)).toLowerCase();
+const rows = [tool, ...alternatives];
+const regions = [...new Set(alternatives.map((t) => t.data.country))];
+// "N of them can be used for free" only makes sense when the pricing facet has a 'paid' option
+const free = DIR.pricing.options.some((o) => o.id === 'paid') ? alternatives.filter((t) => t.data.pricing !== 'paid').length : null;
+const pageUrl = new URL(`/${DIR.slug}/${tool.id}/alternatives/`, Astro.site).href;
+
+const jsonLd = [
+  {
+    '@type': 'ItemList',
+    name: `${d.name} alternatives`,
+    itemListElement: alternatives.map((t, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t.data.name,
+      url: new URL(`/${DIR.slug}/${t.id}/`, Astro.site).href,
+    })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { name: DIR.short, item: new URL(`/${DIR.slug}/`, Astro.site).href },
+      { name: d.name, item: new URL(`/${DIR.slug}/${tool.id}/`, Astro.site).href },
+      { name: 'Alternatives', item: pageUrl },
+    ].map((x, i) => ({ '@type': 'ListItem', position: i + 1, ...x })),
+  },
+];
+---
+
+<Base
+  title={`${d.name} alternatives: ${alternatives.length} similar ${DIR.plural} compared`}
+  description={`Looking for an alternative to ${d.name}? Compare ${alternatives.length} ${kind} ${DIR.plural} from ${REGION_LIST} by ${DIR.pricing.label.toLowerCase()}, ${DIR.platforms.label.toLowerCase()} and origin.`}
+  jsonLd={jsonLd}
+>
+  <p class="meta"><a href={`/${DIR.slug}/`}>{DIR.short}</a> / <a href={`/${DIR.slug}/${tool.id}/`}>{d.name}</a> / Alternatives</p>
+  <h1>{d.name} alternatives</h1>
+  <p class="lead">
+    {alternatives.length} {kind} {DIR.categoryNoun} that do a similar job to {d.name}, from {regions.length} {regions.length === 1 ? 'country' : 'countries'}.
+    {free !== null && `${free} of them can be used for free or have a free plan.`}
+  </p>
+
+  <section class="about">
+    <ToolLogo name={d.name} region={d.region} logo={d.logo} domain={d.logoDomain ?? domainOf(d.website)} size={48} />
+    <p><strong><a href={`/${DIR.slug}/${tool.id}/`}>{d.name}</a></strong> ({d.company}, {d.country}): {d.description}</p>
+  </section>
+
+  <h2>At a glance</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">{ucfirst(DIR.singular.split(' ').pop()!)}</th><th scope="col">Company</th><th scope="col">From</th><th scope="col">{DIR.pricing.label}</th><th scope="col">{DIR.platforms.label}</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((t) => (
+          <tr class:list={{ current: t.id === tool.id }}>
+            <th scope="row"><a href={`/${DIR.slug}/${t.id}/`}>{t.data.name}</a></th>
+            <td>{t.data.company}</td>
+            <td>{t.data.country}</td>
+            <td>{t.data.startingPrice ?? label(t.data.pricing)}</td>
+            <td>{t.data.platforms.map(label).join(', ')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>All {d.name} alternatives</h2>
+  <div class="grid">{alternatives.map((t) => <ToolCard tool={t} />)}</div>
+
+  <p class="more">
+    <a href={`/${DIR.slug}/${tool.id}/`}>Read our {d.name} profile <span aria-hidden="true">→</span></a>
+    <a href={sub ? `/${DIR.slug}/${d.category}/${sub.id}/` : `/${DIR.slug}/${d.category}/`}>All {kind} {DIR.short.toLowerCase()} <span aria-hidden="true">→</span></a>
+  </p>
+</Base>
+
+<style>
+  .about { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-width: 820px; }
+  .about p { margin: 0; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--chip); }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+  tbody th a { font-weight: 600; text-decoration: none; color: var(--ink); }
+  tr.current { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .more { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 28px; font-weight: 600; }
+  .more a { text-decoration: none; }
+</style>

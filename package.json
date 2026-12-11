@@ -1,0 +1,27 @@
+{
+  "name": "wo-media",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "node scripts/fetch-logos.mjs && astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "logos": "node scripts/fetch-logos.mjs",
+    "new-site": "node scripts/new-site.mjs"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.0",
+    "@astrojs/sitemap": "^3.0.0",
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/inter-tight": "^5.0.0",
+    "astro": "^5.0.0",
+    "sharp": "^0.34.5",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^5.9.3"
+  }
+}

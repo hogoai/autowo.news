@@ -1,0 +1,336 @@
+---
+import { domainOf } from '../../lib/logo';
+import { articlesForTool, toolAlternatives } from '../../lib/related';
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import ToolLogo from '../../components/ToolLogo.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { label, tagSlug, formatDate, DIR, SITE, TOPIC } from '../../consts';
+import { getArticles, getTools, subcategoriesInUse, getReviewsByTool } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const tools = await getTools();
+  return tools.map((tool) => ({ params: { dir: DIR.slug, slug: tool.id }, props: { tool } }));
+}
+
+const { tool } = Astro.props;
+const { Content } = await render(tool);
+const d = tool.data;
+const allTools = await getTools();
+
+// Alternatives: the ones named in the file first, then the same sub-category and category.
+const allAlternatives = toolAlternatives(tool, allTools);
+const alternatives = allAlternatives.slice(0, Math.max(3, d.alternatives.length));
+const hasAltPage = allAlternatives.length >= 3; // same rule as /tools/<id>/alternatives/
+
+// Breadcrumb link to the sub-category page, if that page exists
+const subLabel = subcategoriesInUse(d.category, allTools).find((x) => x.id === d.subcategory)?.label;
+
+const host = d.website.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const sections = [
+  { id: 'overview', title: 'Overview', show: true },
+  { id: 'features', title: 'Key features', show: d.features.length > 0 },
+  { id: 'use-cases', title: 'Use cases', show: d.useCases.length > 0 },
+  { id: 'pricing', title: 'Pricing', show: d.plans.length > 0 },
+  { id: 'pros-cons', title: 'Pros & cons', show: d.pros.length + d.cons.length > 0 },
+  { id: 'getting-started', title: 'Getting started', show: d.gettingStarted.length > 0 },
+  { id: 'who', title: "Who it's for", show: d.audiences.length > 0 },
+  { id: 'faq', title: 'FAQ', show: d.faq.length > 0 },
+  { id: 'alternatives', title: 'Alternatives', show: alternatives.length > 0 },
+].filter((s) => s.show);
+
+const pageUrl = new URL(`/${DIR.slug}/${tool.id}/`, Astro.site).href;
+const jsonLd: Record<string, unknown>[] = [
+  DIR.schemaType === 'Organization'
+    ? {
+        '@type': 'Organization',
+        name: d.name,
+        description: d.description,
+        url: d.website,
+        ...(d.founded && { foundingDate: d.founded }),
+        ...(d.headquarters && { location: d.headquarters }),
+      }
+    : {
+        '@type': 'SoftwareApplication',
+        name: d.name,
+        description: d.description,
+        url: d.website,
+        applicationCategory: `${label(d.category)} ${TOPIC}`,
+        operatingSystem: d.platforms.map(label).join(', '),
+        publisher: { '@type': 'Organization', name: d.company },
+        ...(d.plans.length > 0 && {
+          offers: d.plans.slice(0, 6).map((p) => ({ '@type': 'Offer', name: p.name, description: p.price })),
+        }),
+      },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { name: DIR.short, item: new URL(`/${DIR.slug}/`, Astro.site).href },
+      { name: label(d.category), item: new URL(`/${DIR.slug}/${d.category}/`, Astro.site).href },
+      ...(subLabel ? [{ name: subLabel, item: new URL(`/${DIR.slug}/${d.category}/${d.subcategory}/`, Astro.site).href }] : []),
+      { name: d.name, item: pageUrl },
+    ].map((x, i) => ({ '@type': 'ListItem', position: i + 1, ...x })),
+  },
+];
+if (d.faq.length > 0) {
+  jsonLd.push({
+    '@type': 'FAQPage',
+    mainEntity: d.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  });
+}
+const review = (await getReviewsByTool()).get(tool.id);
+const related = articlesForTool(tool, await getArticles(), 6).filter((a) => a.id !== review?.id);
+const title = d.tagline ? `${d.name}: ${d.tagline}` : `${d.name} — ${label(d.category)} ${DIR.singular}`;
+---
+
+<Base title={`${title} | ${DIR.profileSuffix}`} description={d.description} jsonLd={jsonLd}>
+  <p class="meta"><a href={`/${DIR.slug}/`}>{DIR.short}</a> / <a href={`/${DIR.slug}/${d.category}/`}>{label(d.category)}</a>{subLabel && <> / <a href={`/${DIR.slug}/${d.category}/${d.subcategory}/`}>{subLabel}</a></>} / {d.name}</p>
+
+  <header class="tool-hero">
+    <ToolLogo name={d.name} region={d.region} logo={d.logo} domain={d.logoDomain ?? domainOf(d.website)} size={84} />
+    <div class="tool-hero-text">
+      <h1>{d.name}</h1>
+      {d.tagline && <p class="tagline">{d.tagline}</p>}
+      <div class="badges">
+        <span class:list={['badge', d.region]}>{d.country}</span>
+        <span class="badge">{label(d.category)}</span>
+        <span class="badge muted">{label(d.pricing)}</span>
+        {d.openSource && DIR.toggles.openSource && <span class="badge muted">{DIR.toggles.openSource}</span>}
+        {d.sponsored && <span class="badge sponsored">Sponsored</span>}
+        {d.affiliated && <span class="badge affiliated">Our product</span>}
+      </div>
+    </div>
+    <div class="tool-hero-cta">
+      <a class="visit" href={d.website} rel="noopener" target="_blank">Visit {d.name} ↗</a>
+      {review && <a class="read-review" href={`/news/${review.id}/`}>Read our review →</a>}
+      <span class="meta">Facts checked {formatDate(d.updated)}</span>
+    </div>
+  </header>
+
+  {d.affiliated && (
+    <p class="disclosure-note"><strong>Disclosure:</strong> this {DIR.singular.split(' ').pop()} is made by {SITE.title} or a company related to it. It is listed by the same standards as every other tool in the directory.</p>
+  )}
+
+  <section class="takeaways" aria-label="Key takeaways">
+    <div class="tk-main">
+      <h2>Key takeaways</h2>
+      <p>{d.description}</p>
+      {d.bestFor.length > 0 && (
+        <>
+          <h3>Best for</h3>
+          <ul class="check">{d.bestFor.map((b) => <li>{b}</li>)}</ul>
+        </>
+      )}
+    </div>
+    <dl class="tk-facts">
+      <div><dt>Company</dt><dd>{d.company}</dd></div>
+      {d.headquarters ? <div><dt>Headquarters</dt><dd>{d.headquarters}</dd></div> : <div><dt>Country</dt><dd>{d.country}</dd></div>}
+      {d.founded && <div><dt>Founded</dt><dd>{d.founded}</dd></div>}
+      <div><dt>{DIR.pricing.label}</dt><dd>{d.startingPrice ?? label(d.pricing)}</dd></div>
+      <div><dt>{DIR.platforms.label}</dt><dd>{d.platforms.map(label).join(', ')}</dd></div>
+      <div><dt>Website</dt><dd><a href={d.website} rel="noopener" target="_blank">{host}</a></dd></div>
+    </dl>
+  </section>
+
+  {sections.length > 3 && (
+    <nav class="toc" aria-label="On this page">
+      {sections.map((s) => <a href={`#${s.id}`}>{s.title}</a>)}
+    </nav>
+  )}
+
+  <section id="overview">
+    <h2>What is {d.name}?</h2>
+    <div class="prose overview-card"><Content /></div>
+  </section>
+
+  {d.features.length > 0 && (
+    <section id="features">
+      <h2>Key features</h2>
+      <div class="feature-grid">
+        {d.features.map((f) => (
+          <div class="feature"><h3>{f.name}</h3><p>{f.description}</p></div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {d.useCases.length > 0 && (
+    <section id="use-cases">
+      <h2>Use cases</h2>
+      <ol class="use-cases">
+        {d.useCases.map((u) => <li><strong>{u.title}</strong><span>{u.description}</span></li>)}
+      </ol>
+    </section>
+  )}
+
+  {d.plans.length > 0 && (
+    <section id="pricing">
+      <h2>{d.name} pricing</h2>
+      <div class="plans">
+        {d.plans.map((p) => (
+          <div class="plan">
+            <h3>{p.name}</h3>
+            <p class="price">{p.price}</p>
+            {p.notes.length > 0 && <ul>{p.notes.map((n) => <li>{n}</li>)}</ul>}
+          </div>
+        ))}
+      </div>
+      <p class="meta pricing-note">
+        {d.pricingNote ?? 'Prices are list prices before tax and may differ by country.'} Checked {formatDate(d.updated)} — confirm on the <a href={d.website} rel="noopener" target="_blank">official website</a> before buying.
+      </p>
+    </section>
+  )}
+
+  {(d.pros.length > 0 || d.cons.length > 0) && (
+    <section id="pros-cons">
+      <h2>Pros &amp; cons</h2>
+      <div class="pc">
+        <div class="pc-col pros"><h3>Pros</h3><ul>{d.pros.map((p) => <li>{p}</li>)}</ul></div>
+        <div class="pc-col cons"><h3>Cons</h3><ul>{d.cons.map((c) => <li>{c}</li>)}</ul></div>
+      </div>
+    </section>
+  )}
+
+  {d.gettingStarted.length > 0 && (
+    <section id="getting-started">
+      <h2>How to get started with {d.name}</h2>
+      <ol class="steps">{d.gettingStarted.map((s) => <li>{s}</li>)}</ol>
+    </section>
+  )}
+
+  {d.audiences.length > 0 && (
+    <section id="who">
+      <h2>Who is {d.name} for?</h2>
+      <div class="feature-grid">
+        {d.audiences.map((a) => <div class="feature"><h3>{a.name}</h3><p>{a.description}</p></div>)}
+      </div>
+    </section>
+  )}
+
+  {d.faq.length > 0 && (
+    <section id="faq">
+      <h2>Frequently asked questions</h2>
+      <div class="faq">
+        {d.faq.map((f, i) => (
+          <details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {alternatives.length > 0 && (
+    <section id="alternatives">
+      <div class="section-head">
+        <h2>{d.name} alternatives</h2>
+        {hasAltPage && <a href={`/${DIR.slug}/${tool.id}/alternatives/`}>Compare {allAlternatives.length} alternatives <span aria-hidden="true">→</span></a>}
+      </div>
+      <div class="grid">{alternatives.map((t) => <ToolCard tool={t} />)}</div>
+    </section>
+  )}
+
+  {d.tags.length > 0 && (
+    <ul class="tag-list">
+      {d.tags.map((t) => <li><a href={`/tags/${tagSlug(t)}/`}>{t}</a></li>)}
+    </ul>
+  )}
+
+  {related.length > 0 && (
+    <section>
+      <h2>Related news</h2>
+      <ArticleList entries={related} />
+    </section>
+  )}
+
+  {d.sources.length > 0 && (
+    <details class="sources">
+      <summary>Sources used for this profile</summary>
+      <ul>{d.sources.map((s) => <li><a href={s} rel="noopener nofollow" target="_blank">{s.replace(/^https?:\/\//, '')}</a></li>)}</ul>
+    </details>
+  )}
+</Base>
+
+<style>
+  section { margin: 0 0 40px; scroll-margin-top: 80px; }
+  section > h2 { margin-bottom: 14px; }
+  .tool-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; margin: 10px 0 26px; }
+  .tool-hero h1 { margin: 0 0 4px; }
+  .tagline { margin: 0 0 10px; color: var(--muted); font-size: 1.12rem; }
+  .tool-hero .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tool-hero-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .visit { background: var(--brand); color: #fff; text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 999px; white-space: nowrap; }
+  .visit:hover { background: var(--brand-2); }
+  .read-review { font-weight: 600; font-size: .92rem; color: var(--link); text-decoration: none; }
+  .read-review:hover { text-decoration: underline; }
+  @media (max-width: 720px) {
+    .tool-hero { grid-template-columns: auto 1fr; }
+    .tool-hero-cta { grid-column: 1 / -1; align-items: flex-start; }
+  }
+
+  .takeaways { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .tk-main { padding: 22px 24px; }
+  .tk-main h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  .tk-main h3 { margin: 16px 0 6px; font-size: .95rem; }
+  .tk-main p { margin: 0; }
+  .tk-facts { margin: 0; padding: 18px 22px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-left: 1px solid var(--line); }
+  .tk-facts div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .tk-facts div:last-child { border-bottom: 0; }
+  .tk-facts dt { color: var(--muted); font-size: .9rem; }
+  .tk-facts dd { margin: 0; font-weight: 500; }
+  @media (max-width: 760px) { .takeaways { grid-template-columns: 1fr; } .tk-facts { border-left: 0; border-top: 1px solid var(--line); } }
+
+  ul.check { list-style: none; padding: 0; margin: 0; }
+  ul.check li { padding-left: 24px; position: relative; margin: 4px 0; }
+  ul.check li::before { content: '✓'; position: absolute; left: 2px; color: var(--brand-2); font-weight: 700; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 30px; position: sticky; top: 0; padding: 10px 0; background: var(--bg); z-index: 2; }
+  .toc a { font-size: .85rem; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--ink); text-decoration: none; }
+  .toc a:hover { background: var(--brand); color: #fff; }
+
+  /* Overview: full content width inside a card, matching the sections below */
+  .overview-card { max-width: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); padding: clamp(20px, 3vw, 32px) clamp(20px, 3.5vw, 40px); }
+  .overview-card :global(p) { margin: 0 0 1em; }
+  .overview-card :global(p:last-child) { margin-bottom: 0; }
+  .overview-card :global(p:first-child) { font-size: 1.14rem; color: var(--ink); }
+
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+  .feature { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--surface); }
+  .feature h3 { margin: 0 0 6px; font-size: 1rem; }
+  .feature p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  .use-cases { list-style: none; counter-reset: uc; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px 28px; }
+  .use-cases li { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface); }
+  .use-cases li { counter-increment: uc; display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; row-gap: 2px; }
+  .use-cases li::before { content: counter(uc); grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: .9rem; }
+  .use-cases span { color: var(--muted); }
+
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+  .plan { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--surface); }
+  .plan h3 { margin: 0; font-size: 1rem; }
+  .plan .price { margin: 4px 0 8px; font-size: 1.2rem; font-weight: 700; color: var(--brand-2); }
+  .plan ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: .9rem; }
+  .pricing-note { margin-top: 12px; }
+
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pc-col { border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; background: var(--surface); }
+  .pc-col h3 { margin: 0 0 8px; font-size: 1rem; }
+  .pc-col ul { list-style: none; padding: 0; margin: 0; }
+  .pc-col li { padding-left: 24px; position: relative; margin: 6px 0; }
+  .pros li::before { content: '+'; position: absolute; left: 4px; color: #1f8a4c; font-weight: 800; }
+  .cons li::before { content: '–'; position: absolute; left: 4px; color: var(--neg); font-weight: 800; }
+  .pros { border-top: 3px solid #1f8a4c; }
+  .cons { border-top: 3px solid var(--neg); }
+  @media (max-width: 680px) { .pc { grid-template-columns: 1fr; } }
+
+  .steps { margin: 0; padding: 18px 24px 18px 46px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .steps li { margin: 8px 0; padding-left: 4px; }
+
+  .faq details { border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; margin-bottom: 10px; background: var(--surface); }
+  .faq summary { font-weight: 600; cursor: pointer; }
+  .faq p { margin: 10px 0 2px; color: var(--muted); }
+
+  .sources { margin: 30px 0 0; font-size: .9rem; color: var(--muted); }
+  .sources summary { cursor: pointer; }
+  .sources ul { padding-left: 18px; }
+  .sources a { word-break: break-all; }
+</style>

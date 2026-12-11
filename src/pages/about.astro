@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, CONFIG } from '../consts';
+---
+
+<Base title="About" description={SITE.description}>
+  <div class="prose">
+    <h1>About {SITE.title}</h1>
+    {CONFIG.about.intro.map((p) => <p>{p}</p>)}
+    {CONFIG.about.why?.map((p) => <p>{p}</p>)}
+
+    <h2>Editorial standards</h2>
+    <ul>
+      <li>Every article links to its sources.</li>
+      <li>Paid content is always labelled <strong>Sponsored</strong> and kept separate from independent reporting.</li>
+      <li>We correct errors openly. Spotted one? Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</li>
+    </ul>
+
+    <h2 id="contact">Contact</h2>
+    <!-- TODO before commercial launch: German law (§ 5 DDG, § 18 MStV) requires a full Impressum with name and postal address -->
+    <p>{CONFIG.publisher}</p>
+    <p>Email: <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+  </div>
+</Base>

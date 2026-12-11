@@ -1,0 +1,33 @@
+---
+import { ADS, type Ad } from '../data/ads';
+
+interface Props {
+  placement: Ad['placement'];
+}
+const { placement } = Astro.props;
+// The site is static, so a banner's start/end dates are applied at build time.
+const today = new Date().toISOString().slice(0, 10);
+const ad = ADS.find((a) => a.placement === placement && a.start <= today && today <= a.end);
+---
+
+{ad && (
+  <aside class="ad-slot" aria-label="Advertisement">
+    <span class="ad-label">Advertisement · {ad.advertiser}</span>
+    <div class="ad-body">
+      <div>
+        <strong>{ad.headline}</strong>
+        <p>{ad.text}</p>
+      </div>
+      <a href={ad.url} rel="sponsored noopener" target="_blank">{ad.cta} →</a>
+    </div>
+  </aside>
+)}
+
+<style>
+  .ad-slot { margin: 40px 0; padding: 16px 20px 18px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface); }
+  .ad-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .ad-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ad-body strong { font-family: var(--head); font-size: 1.1rem; }
+  .ad-body p { margin: 4px 0 0; color: var(--muted); }
+  .ad-body a { padding: 10px 16px; border-radius: 999px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+</style>

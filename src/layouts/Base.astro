@@ -1,0 +1,278 @@
+---
+import { SITE, DIR, CONFIG, FOCUS_REGIONS } from '../consts';
+// Fonts are bundled and served from the site itself (no requests to Google Fonts → GDPR-safe)
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter-tight/500.css';
+import '@fontsource/inter-tight/600.css';
+import '@fontsource/inter-tight/700.css';
+import '@fontsource/inter-tight/800.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string; // social share image (absolute or site-relative PNG/JPG)
+  type?: 'website' | 'article';
+  publishedTime?: Date;
+  tags?: string[];
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[]; // schema.org structured data
+}
+
+const { title, description = SITE.description, image = '/og-default.jpg', type = 'website', publishedTime, tags = [], noindex = false, jsonLd } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE.title}` : `${SITE.title} — ${SITE.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(image, Astro.site);
+// Organization data used site-wide (publisher of every article)
+const organization = {
+  '@type': 'NewsMediaOrganization',
+  '@id': `${SITE.url}/#organization`,
+  name: SITE.title,
+  alternateName: CONFIG.brandName,
+  url: SITE.url,
+  email: SITE.email,
+  logo: { '@type': 'ImageObject', url: `${SITE.url}/logo-512.png`, width: 512, height: 512 },
+};
+const ldBlocks = [organization, ...(jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [])].map((block) => ({ '@context': 'https://schema.org', ...block }));
+const ldJson = JSON.stringify(ldBlocks.length === 1 ? ldBlocks[0] : ldBlocks).replace(/</g, '\\u003c');
+const path = Astro.url.pathname;
+
+// Colours from site.config (theme + one colour per region). Region classes (.badge.<id>, .dot.<id>,
+// .tool-logo.mono.<id>, .region-column.<id> …) are generated here so new regions need no CSS edits.
+const T = CONFIG.theme;
+const themeCss = [
+  `:root{--brand:${T.brand};--brand-2:${T.brand2};--accent:${T.accent};--hero-from:${T.heroFrom};--hero-to:${T.heroTo};--link:light-dark(${T.link},${T.linkDark});`,
+  ...CONFIG.regions.map((r) => `--${r.id}:light-dark(${r.color},${r.colorDark});--${r.id}-bg:light-dark(color-mix(in srgb,${r.color} 11%,#fff),color-mix(in srgb,${r.colorDark} 18%,#09101a));--${r.id}-solid:${r.coverColor ?? r.color};`),
+  '}',
+  ...CONFIG.regions.filter((r) => !r.global).map((r) => `.badge.${r.id}{background:var(--${r.id}-bg);color:var(--${r.id})}.dot.${r.id}{background:${r.colorDark}}.tool-logo.mono.${r.id}{background:linear-gradient(135deg,${r.coverColor ?? r.color},color-mix(in srgb,${r.coverColor ?? r.color} 55%,#000))}`),
+].join('');
+
+const nav = [
+  { href: '/news/', label: 'News' },
+  { href: '/technology/', label: 'Technology' },
+  { href: `/${DIR.slug}/`, label: DIR.navLabel },
+  { href: '/reviews/', label: 'Reviews' },
+  ...FOCUS_REGIONS.map((r) => ({ href: `/region/${r.id}/`, label: r.label })),
+  { href: '/weekly/', label: 'Weekly' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
+    {tags.map((t) => <meta property="article:tag" content={t} />)}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="theme-color" content={T.brand} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <script type="application/ld+json" set:html={ldJson} />
+    <style is:inline set:html={themeCss}></style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a href="/" class="logo">{CONFIG.logo.text}<span>{CONFIG.logo.suffix}</span></a>
+        <nav>
+          {nav.map((item) => (
+            <a href={item.href} class={path.startsWith(item.href) ? 'active' : ''}>{item.label}</a>
+          ))}
+        </nav>
+        <form class="header-search" action="/search/" method="get" role="search">
+          <label for="site-search" class="sr-only">Search {SITE.title}</label>
+          <input id="site-search" type="search" name="q" placeholder={DIR.short.length > 6 ? "Search…" : `Search news & ${DIR.short.toLowerCase()}`} autocomplete="off" />
+          <button type="submit" aria-label="Search">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <p><strong>{SITE.title}</strong> — {SITE.tagline}</p>
+        <p>
+          <a href="/about/">About</a> · <a href="/about/#contact">Contact</a> ·
+          <a href="/tags/">Tags</a> · <a href="/launches/">Launches</a> · <a href="/advertise/">Advertise</a> · <a href="/rss.xml">RSS</a>
+        </p>
+      </div>
+    </footer>
+    <script>
+      // Press "/" anywhere to jump to the search box
+      document.addEventListener('keydown', (e) => {
+        const t = e.target as HTMLElement | null;
+        if (e.key !== '/' || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        e.preventDefault();
+        (document.getElementById('site-search') as HTMLInputElement | null)?.focus();
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /*
+    VOICE   confident tech-news desk: clean, data-forward, calm
+    IDEA    a global intelligence desk: deep navy bands, calm light pages
+    COLOUR  brand band, accent and region colours come from site.config (theme, regions);
+            coral #ff6b57 for sponsored
+    TYPE    Inter Tight (headlines) + Inter (text)
+  */
+  :root {
+    color-scheme: light dark;
+    --coral: #ff6b57;
+    --neg: light-dark(#d93f2b, #ff8a75); /* cons, warnings */
+    --bg: light-dark(#f5f7fa, #09101a);
+    --surface: light-dark(#ffffff, #111a26);
+    --ink: light-dark(#0f1724, #e8eef5);
+    --muted: light-dark(#596476, #9aa8b8);
+    --line: light-dark(#e1e6ee, #233042);
+    --chip: light-dark(#edf1f7, #1b2634);
+    --spon: light-dark(#b34431, #ff9a8a);
+    --spon-bg: light-dark(#fff0ec, #3a1d18);
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(15, 23, 36, .05), 0 6px 20px -8px rgba(15, 23, 36, .12);
+    --shadow-hover: 0 2px 4px rgba(15, 23, 36, .06), 0 16px 36px -12px rgba(11, 39, 68, .3);
+    --head: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  * { box-sizing: border-box; min-width: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 16px/1.6 var(--font); color: var(--ink); background: var(--bg); overflow-x: clip; }
+  a { color: var(--link); text-underline-offset: 3px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+  main.wrap { padding-top: 32px; padding-bottom: 72px; min-height: 70vh; }
+  :focus-visible { outline: 2px solid #4a90e2; outline-offset: 2px; border-radius: 4px; }
+
+  /* Header: deep brand band */
+  .site-header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--brand) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,.08); }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; padding-bottom: 14px; flex-wrap: wrap; }
+  .logo { font: 800 1.45rem/1 var(--head); text-decoration: none; color: #fff; letter-spacing: -0.03em; display: inline-flex; align-items: center; }
+  .logo::before { content: ''; margin-right: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .logo span { color: var(--accent); }
+  .site-header nav { display: flex; gap: 2px; flex-wrap: wrap; margin-left: auto; }
+  .site-header nav a { text-decoration: none; color: rgba(255,255,255,.78); padding: 7px 12px; border-radius: 999px; font-size: .93rem; font-weight: 500; transition: background .15s, color .15s; }
+  .site-header nav a:hover { color: #fff; background: rgba(255,255,255,.1); }
+  .site-header nav a.active { color: var(--brand); background: var(--accent); }
+
+  /* Full-bleed band (home hero, page heads) */
+  .bleed { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); padding-left: max(calc(50vw - 50%), 16px); padding-right: max(calc(50vw - 50%), 16px); }
+  .hero { margin-top: -32px; margin-bottom: 8px; padding-top: clamp(40px, 6vw, 76px); padding-bottom: clamp(40px, 6vw, 72px); color: #fff;
+    background:
+      radial-gradient(900px 380px at 85% -10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+      radial-gradient(700px 400px at 0% 120%, rgba(29,79,128,.9), transparent 60%),
+      var(--brand); }
+  .hero h1 { color: #fff; max-width: 16ch; font-size: clamp(2.2rem, 5vw, 3.6rem); }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero .lead { color: rgba(255,255,255,.78); max-width: 60ch; }
+  .hero-links { display: flex; gap: 10px; flex-wrap: wrap; }
+  .hero-links a { text-decoration: none; color: #fff; border: 1px solid rgba(255,255,255,.25); padding: 9px 16px; border-radius: 999px; font-weight: 500; font-size: .95rem; display: inline-flex; align-items: center; gap: 8px; transition: background .15s, border-color .15s; }
+  .hero-links a:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.5); }
+  .hero-links a.primary { background: var(--accent); color: var(--brand); border-color: var(--accent); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .header-search { display: flex; align-items: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 2px 4px 2px 14px; transition: background .15s, border-color .15s; }
+  .header-search:focus-within { background: rgba(255,255,255,.16); border-color: var(--accent); }
+  .header-search input { width: 170px; border: 0; background: transparent; color: #fff; font: inherit; font-size: .9rem; padding: 7px 0; outline: none; }
+  .header-search input::placeholder { color: rgba(255,255,255,.6); }
+  .header-search input::-webkit-search-cancel-button { filter: invert(1); }
+  .header-search button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: rgba(255,255,255,.85); cursor: pointer; }
+  .header-search button:hover { color: var(--brand); background: var(--accent); }
+  @media (max-width: 1100px) { .header-inner { row-gap: 10px; } }
+  @media (max-width: 680px) { .header-search { flex: 1 1 100%; } .header-search input { width: 100%; } }
+  .site-footer { background: var(--brand); color: rgba(255,255,255,.7); font-size: .9rem; }
+  .footer-inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 32px; }
+  .footer-inner strong { color: #fff; }
+  .footer-inner a { color: rgba(255,255,255,.85); }
+
+  h1, h2, h3 { font-family: var(--head); text-wrap: balance; }
+  h1 { font-size: clamp(1.9rem, 3.8vw, 2.7rem); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 14px; font-weight: 700; }
+  h2 { font-size: 1.4rem; letter-spacing: -0.01em; margin: 44px 0 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .lead { color: var(--muted); font-size: 1.12rem; margin: 0 0 28px; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .section-head a { font-weight: 600; text-decoration: none; font-size: .95rem; }
+
+  /* Chips */
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { display: inline-block; font-size: .74rem; font-weight: 600; letter-spacing: .01em; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--ink); text-decoration: none; line-height: 1.5; }
+  a.badge:hover { filter: brightness(.96); }
+  .badge.kind { background: var(--brand); color: var(--accent); }
+  .badge.global, .badge.muted { background: var(--chip); color: var(--muted); }
+  .badge.sponsored { background: var(--spon-bg); color: var(--spon); }
+  .badge.affiliated { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); color: var(--brand); }
+  .disclosure-note { max-width: 720px; padding: 12px 16px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 30%, var(--surface)); color: var(--ink); font-size: .95rem; }
+  .meta { color: var(--muted); font-size: .86rem; }
+  /* The hidden attribute must win over display rules such as .card { display: flex } */
+  [hidden] { display: none !important; }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); box-shadow: var(--shadow); transition: transform .18s ease, box-shadow .18s ease, border-color .18s; position: relative; }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: color-mix(in srgb, var(--brand-2) 35%, var(--line)); }
+  .card h3 { margin: 0; font-size: 1.14rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+  .card h3 a { color: var(--ink); text-decoration: none; }
+  .card h3 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+  .card .badges { position: relative; z-index: 1; }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .card .meta { margin-top: auto; }
+  .cover { display: block; overflow: hidden; background: var(--brand); }
+  .cover svg, .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover { position: relative; }
+  .cover-logo { position: absolute; left: 16px; bottom: 16px; display: block; box-sizing: border-box; width: clamp(48px, 13%, 76px); aspect-ratio: 1; padding: 9px; border-radius: 22%; background: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+  .cover-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 14%; }
+  .tool-logo:not(.mono) { padding: calc(var(--s) * .1); border: 1px solid var(--line); }
+  .card:has(.card-cover) { padding: 0; overflow: hidden; gap: 0; }
+  .card-cover { aspect-ratio: 1200 / 630; }
+  .card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .card.lead { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .card.lead .card-cover { aspect-ratio: auto; min-height: 320px; }
+  .card.lead .card-body { padding: clamp(22px, 3vw, 36px); justify-content: center; background:
+      linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--surface); }
+  .card.lead h3 { font-size: clamp(1.45rem, 2.6vw, 2rem); line-height: 1.15; }
+  .card.lead p { font-size: 1.05rem; }
+  .card.lead .meta { margin-top: 6px; }
+  @media (max-width: 760px) { .card.lead { grid-template-columns: 1fr; } .card.lead .card-cover { aspect-ratio: 1200 / 630; min-height: 0; } }
+  .weekly-teaser { border-left: 0; background: linear-gradient(120deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; margin-top: 28px; }
+  .weekly-teaser h3 a, .weekly-teaser p { color: #fff; }
+  .weekly-teaser p { opacity: .8; }
+
+  .tool-head { display: flex; align-items: center; gap: 12px; }
+  .tool-logo { width: var(--s); height: var(--s); flex: none; border-radius: calc(var(--s) * .26); object-fit: contain; background: #fff; }
+  .tool-logo.mono { display: inline-grid; place-items: center; color: #fff; font: 800 calc(var(--s) * .4)/1 var(--head); letter-spacing: -0.02em; background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); position: relative; z-index: 1; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+  .tag-list a { text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: .88rem; color: var(--ink); transition: border-color .15s, color .15s; }
+  .tag-list a:hover { border-color: var(--brand-2); color: var(--link); }
+
+  .prose { max-width: 720px; font-size: 1.08rem; line-height: 1.75; }
+  .prose img { max-width: 100%; height: auto; border-radius: var(--radius); }
+  .prose blockquote { border-left: 3px solid var(--brand-2); margin: 0; padding: 10px 18px; color: var(--muted); background: var(--surface); border-radius: 0 10px 10px 0; }
+  .empty { color: var(--muted); }
+</style>

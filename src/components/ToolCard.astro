@@ -1,0 +1,55 @@
+---
+import { domainOf } from '../lib/logo';
+import type { CollectionEntry } from 'astro:content';
+import { label, TOOL_SUBCATEGORIES, DIR } from '../consts';
+import ToolLogo from './ToolLogo.astro';
+import { getReviewsByTool } from '../lib/content';
+
+interface Props {
+  tool: CollectionEntry<'tools'>;
+}
+const { tool } = Astro.props;
+const d = tool.data;
+const review = (await getReviewsByTool()).get(tool.id);
+// Lower-case text the directory search matches against
+const subcategory = d.subcategory && TOOL_SUBCATEGORIES[d.category].find((s) => s.id === d.subcategory)?.label;
+const search = [d.name, d.company, d.country, d.description, label(d.category), subcategory, ...d.tags].filter(Boolean).join(' ').toLowerCase();
+---
+
+<article
+  class="card tool-card"
+  data-category={d.category}
+  data-pricing={d.pricing}
+  data-region={d.region}
+  data-platforms={d.platforms.join(' ')}
+  data-open={d.openSource ? '1' : undefined}
+  data-api={DIR.apiPlatform && d.platforms.includes(DIR.apiPlatform) ? '1' : undefined}
+  data-reviewed={review ? '1' : undefined}
+  data-search={search}
+>
+  <div class="tool-head">
+    <ToolLogo name={d.name} region={d.region} logo={d.logo} domain={d.logoDomain ?? domainOf(d.website)} />
+    <h3><a href={`/${DIR.slug}/${tool.id}/`}>{d.name}</a></h3>
+  </div>
+  <div class="badges">
+    <span class:list={['badge', d.region]}>{d.country}</span>
+    <span class="badge">{label(d.category)}</span>
+    <span class="badge muted">{label(d.pricing)}</span>
+    {d.openSource && DIR.toggles.openSource && <span class="badge muted">{DIR.toggles.openSource}</span>}
+    {d.sponsored && <span class="badge sponsored">Sponsored</span>}
+    {d.affiliated && <span class="badge affiliated">Our product</span>}
+  </div>
+  <p>{d.description}</p>
+  <span class="meta">{d.company} · {d.platforms.map(label).join(', ')}</span>
+  {review && (
+    <a class="review-link" href={`/news/${review.id}/`}>
+      <span class="badge reviewed">Reviewed</span> Read our review <span aria-hidden="true">↗</span>
+    </a>
+  )}
+</article>
+
+<style>
+  .review-link { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 600; color: var(--link); text-decoration: none; position: relative; z-index: 1; }
+  .review-link:hover { text-decoration: underline; }
+  .badge.reviewed { background: light-dark(#e3f4ea, #12372a); color: light-dark(#1f6b40, #8fe0b4); }
+</style>

@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import { CATEGORIES, label, TOPIC, REGION_LIST, ucfirst } from '../../consts';
+import { getArticles } from '../../lib/content';
+
+const entries = await getArticles('news');
+---
+
+<Base title="News" description={`The latest ${TOPIC} industry news from ${REGION_LIST}.`}>
+  <h1>News</h1>
+  <p class="lead">{ucfirst(TOPIC)} industry news from {REGION_LIST}.</p>
+  <div class="badges" style="margin-bottom:24px">
+    {CATEGORIES.map((c) => <a class="badge" href={`/category/${c}/`}>{label(c)}</a>)}
+  </div>
+  <ArticleList entries={entries} />
+</Base>

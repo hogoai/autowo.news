@@ -1,0 +1,372 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Cover from '../../components/Cover.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import ToolLogo from '../../components/ToolLogo.astro';
+import { logoFor, domainOf } from '../../lib/logo';
+import { relatedArticles } from '../../lib/related';
+import ArticleList from '../../components/ArticleList.astro';
+import { SITE, label, tagSlug, formatDate, formatRange, DIR, CONFIG } from '../../consts';
+import { getArticles, getTools } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const entries = await getArticles();
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const isReview = d.kind === 'review';
+const logo = logoFor(d.logoDomain);
+const url = new URL(`/news/${entry.id}/`, Astro.site).toString();
+const words = (entry.body ?? '').split(/\s+/).filter(Boolean).length;
+const minutes = Math.max(1, Math.round(words / 220));
+const isWeekly = d.kind === 'weekly';
+const section = isReview
+  ? { name: 'Reviews', href: '/reviews/' }
+  : isWeekly
+    ? { name: 'Weekly', href: '/weekly/' }
+    : d.kind === 'technology'
+      ? { name: 'Technology', href: '/technology/' }
+      : { name: 'News', href: '/news/' };
+const issueLine = isWeekly && d.issue
+  ? `Issue #${d.issue}${d.weekStart && d.weekEnd ? ` · ${formatRange(d.weekStart, d.weekEnd)}` : ''}`
+  : '';
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@type': isReview ? 'Review' : d.kind === 'technology' ? 'TechArticle' : 'NewsArticle',
+    headline: d.title,
+    description: d.description,
+    datePublished: d.date.toISOString(),
+    dateModified: (d.updated ?? d.date).toISOString(),
+    url,
+    mainEntityOfPage: url,
+    image: [new URL(d.image ?? '/og-default.jpg', Astro.site).toString()],
+    author: { '@type': 'Organization', name: d.author, url: SITE.url },
+    publisher: { '@id': `${SITE.url}/#organization` },
+    articleSection: label(d.category),
+    keywords: d.tags.join(', '),
+    wordCount: words,
+    inLanguage: 'en',
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE.url },
+      { '@type': 'ListItem', position: 2, name: section.name, item: `${SITE.url}${section.href}` },
+      { '@type': 'ListItem', position: 3, name: d.title, item: url },
+    ],
+  },
+];
+const allArticles = await getArticles();
+const allTools = await getTools();
+// Reviews: the tested tool gets its own fact card with a link to the official website.
+const reviewed = isReview && d.reviewOf ? allTools.find((t) => t.id === d.reviewOf) : undefined;
+const relatedTools = allTools.filter((t) => d.tools.includes(t.id) && t.id !== reviewed?.id);
+const relatedNews = relatedArticles(entry, allArticles, 3);
+const moreFromRegion = allArticles
+  .filter((a) => a.id !== entry.id && a.data.region === d.region && !relatedNews.includes(a))
+  .slice(0, 4);
+const hostname = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return u;
+  }
+};
+const share = {
+  x: `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(d.title)}`,
+  linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+  email: `mailto:?subject=${encodeURIComponent(d.title)}&body=${encodeURIComponent(url)}`,
+};
+const hasAside = Boolean(reviewed) || d.facts.length > 0 || relatedTools.length > 0 || moreFromRegion.length > 0;
+---
+
+<Base title={d.title} description={d.description} type="article" publishedTime={d.date} tags={d.tags} image={d.image} jsonLd={jsonLd}>
+  <article class="article">
+    <header class="article-head">
+      <nav class="crumbs meta" aria-label="Breadcrumb">
+        <a href="/">Home</a><span aria-hidden="true">/</span><a href={section.href}>{section.name}</a><span aria-hidden="true">/</span><a href={`/category/${d.category}/`}>{label(d.category)}</a>
+      </nav>
+      <div class="badges">
+        {d.kind !== 'news' && <span class="badge kind">{label(d.kind)}</span>}
+        <a class:list={['badge', d.region]} href={`/region/${d.region}/`}>{label(d.region)}</a>
+        <a class="badge" href={`/category/${d.category}/`}>{label(d.category)}</a>
+        {d.sponsored && <span class="badge sponsored">Sponsored</span>}
+        {d.affiliated && <span class="badge affiliated">Own product</span>}
+      </div>
+      {issueLine && <p class="issue-line">{CONFIG.weekly.name} · {issueLine}</p>}
+      <h1>{d.title}</h1>
+      <p class="deck">{d.description}</p>
+      <div class="byline">
+        <span class="by">By <strong>{d.author}</strong></span>
+        <span class="dot" aria-hidden="true">·</span>
+        <time datetime={d.date.toISOString()}>{formatDate(d.date)}</time>
+        {d.updated && (
+          <>
+            <span class="dot" aria-hidden="true">·</span>
+            <span>Updated <time datetime={d.updated.toISOString()}>{formatDate(d.updated)}</time></span>
+          </>
+        )}
+        <span class="dot" aria-hidden="true">·</span>
+        <span>{minutes} min read</span>
+        <span class="share">
+          <a href={share.x} target="_blank" rel="noopener" aria-label="Share on X">X</a>
+          <a href={share.linkedin} target="_blank" rel="noopener" aria-label="Share on LinkedIn">in</a>
+          <a href={share.email} aria-label="Share by email">✉</a>
+        </span>
+      </div>
+    </header>
+
+    <figure class="article-cover">
+      <Cover id={entry.id} category={d.category} region={d.region} image={d.image} alt={d.imageAlt} logo={logo} logoAlt={d.logoDomain ? `${d.logoDomain} logo` : ''} />
+      {d.imageCredit && <figcaption class="meta">{d.imageCredit}</figcaption>}
+    </figure>
+
+    <div class:list={['article-layout', { 'no-aside': !hasAside }]}>
+      <div class="article-main">
+        {d.sponsored && (
+          <p class="sponsored-note">
+            <strong>Sponsored content.</strong> This article was paid for by a third party. It is
+            marked as advertising in line with German and EU law.
+          </p>
+        )}
+        {d.affiliated && (
+          <p class="disclosure-note">
+            <strong>Disclosure:</strong> this article covers a product made by {SITE.title} or a company
+            related to it. We report on it by the same standards as any other product.
+          </p>
+        )}
+
+        {isReview && d.verdict && (
+          <section class="verdict" aria-label="Verdict">
+            <span class="box-label">Our verdict</span>
+            <p>{d.verdict}</p>
+          </section>
+        )}
+
+        {d.keyPoints.length > 0 && (
+          <section class="takeaways" aria-label="Key takeaways">
+            <span class="box-label">{isWeekly ? 'The week in brief' : 'Key takeaways'}</span>
+            <ul>{d.keyPoints.map((k) => <li>{k}</li>)}</ul>
+          </section>
+        )}
+
+        {d.picks.length > 0 && (
+          <section class="picks" aria-labelledby="picks-title">
+            <h2 id="picks-title" class="box-label">Top stories of the week</h2>
+            <ol>
+              {d.picks.map((p) => (
+                <li>
+                  <span class:list={['pick-region', p.region]}>{label(p.region)}</span>
+                  <a href={p.href}>{p.title}</a>
+                  <p>{p.summary}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        <div class="prose article-body">
+          <Content />
+        </div>
+
+        {isReview && (d.pros.length > 0 || d.cons.length > 0) && (
+          <section class="pc" aria-label="Pros and cons">
+            <div class="pc-col pros"><h3>What we like</h3><ul>{d.pros.map((p) => <li>{p}</li>)}</ul></div>
+            <div class="pc-col cons"><h3>What could be better</h3><ul>{d.cons.map((c) => <li>{c}</li>)}</ul></div>
+          </section>
+        )}
+
+        <section class="sources">
+          <h2>Sources</h2>
+          <ol>
+            {d.sources.map((s) => (
+              <li><a href={s} rel="noopener" target="_blank">{hostname(s)}</a><span class="meta">{s.replace(/^https?:\/\/(www\.)?[^/]+/, '').slice(0, 70) || '/'}</span></li>
+            ))}
+          </ol>
+          <p class="meta">{SITE.title} summarises and analyses reporting from the sources above. Figures are as reported on the date of publication.</p>
+        </section>
+
+        {d.tags.length > 0 && (
+          <ul class="tag-list">
+            {d.tags.map((t) => <li><a href={`/tags/${tagSlug(t)}/`}>{t}</a></li>)}
+          </ul>
+        )}
+
+        <AdSlot placement="article" />
+      </div>
+
+      {hasAside && (
+        <aside class="article-aside">
+          {reviewed && (
+            <section class="side-box tool-box">
+              <h2>Reviewed {DIR.singular.split(' ').pop()}</h2>
+              <div class="tb-head">
+                <ToolLogo name={reviewed.data.name} region={reviewed.data.region} logo={reviewed.data.logo} domain={reviewed.data.logoDomain ?? domainOf(reviewed.data.website)} size={44} />
+                <div>
+                  <a class="tb-name" href={`/${DIR.slug}/${reviewed.id}/`}>{reviewed.data.name}</a>
+                  {reviewed.data.tagline && <span class="meta">{reviewed.data.tagline}</span>}
+                </div>
+              </div>
+              <dl>
+                <div><dt>Made by</dt><dd>{reviewed.data.company} · {reviewed.data.country}</dd></div>
+                <div><dt>Pricing</dt><dd>{reviewed.data.startingPrice ?? label(reviewed.data.pricing)}</dd></div>
+                <div><dt>Platforms</dt><dd>{reviewed.data.platforms.map(label).join(', ')}</dd></div>
+                {reviewed.data.openSource && <div><dt>Licence</dt><dd>Open weights / open source</dd></div>}
+              </dl>
+              <a class="tb-visit" href={reviewed.data.website} rel="noopener" target="_blank">Visit {reviewed.data.name} ↗</a>
+              <a class="tb-profile" href={`/${DIR.slug}/${reviewed.id}/`}>Full profile, pricing &amp; alternatives →</a>
+            </section>
+          )}
+          {d.facts.length > 0 && (
+            <section class="side-box">
+              <h2>At a glance</h2>
+              <dl>
+                {d.facts.map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+              </dl>
+            </section>
+          )}
+          {relatedTools.length > 0 && (
+            <section class="side-box">
+              <h2>{DIR.short} in this story</h2>
+              <ul class="side-tools">
+                {relatedTools.map((t) => (
+                  <li>
+                    <ToolLogo name={t.data.name} region={t.data.region} logo={t.data.logo} domain={t.data.logoDomain ?? domainOf(t.data.website)} size={36} />
+                    <div><a href={`/${DIR.slug}/${t.id}/`}>{t.data.name}</a><span class="meta">{label(t.data.category)} · {label(t.data.pricing)}</span></div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {moreFromRegion.length > 0 && (
+            <section class="side-box">
+              <h2>More from {label(d.region)}</h2>
+              <ul class="side-news">
+                {moreFromRegion.map((a) => (
+                  <li><a href={`/news/${a.id}/`}>{a.data.title}</a><span class="meta">{formatDate(a.data.date)}</span></li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      )}
+    </div>
+
+    {relatedNews.length > 0 && (
+      <section class="related-news">
+        <h2>Related stories</h2>
+        <ArticleList entries={relatedNews} />
+      </section>
+    )}
+  </article>
+</Base>
+
+<style>
+  .article-head { max-width: 860px; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 12px; line-height: 1.4; }
+  .crumbs span { color: var(--line-strong, #b6c2cf); }
+  .crumbs a { color: var(--muted); }
+  .article h1 { margin: 14px 0 12px; font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.12; letter-spacing: -0.02em; }
+  .deck { font-size: clamp(1.1rem, 1.6vw, 1.28rem); line-height: 1.55; color: var(--muted); margin: 0 0 18px; max-width: 760px; }
+  .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .92rem; }
+  .byline strong { color: var(--ink); }
+  .byline .share { margin-left: auto; display: flex; gap: 6px; }
+  .byline .share a { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--chip); color: var(--ink); text-decoration: none; font-weight: 700; font-size: .85rem; }
+  .byline .share a:hover { background: var(--brand); color: #fff; }
+
+  .article-cover { margin: 24px 0 32px; }
+  .article-cover .cover { aspect-ratio: 1200 / 520; border-radius: var(--radius); }
+  .article-cover figcaption { margin-top: 6px; }
+
+  .article-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: start; }
+  .article-layout.no-aside { grid-template-columns: minmax(0, 760px); }
+  .article-main { min-width: 0; max-width: 760px; }
+  @media (max-width: 960px) { .article-layout { grid-template-columns: 1fr; gap: 24px; } }
+
+  .box-label { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-2); margin-bottom: 8px; }
+  .takeaways, .verdict { border: 1px solid var(--line); border-left: 4px solid var(--brand-2); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); padding: 18px 22px; margin: 0 0 28px; box-shadow: var(--shadow); }
+  .takeaways ul { margin: 0; padding: 0; list-style: none; }
+  .issue-line { margin: 0 0 10px; color: var(--link); font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .picks { margin: 0 0 32px; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+  .picks h2.box-label { margin: 0; font-family: var(--font); font-size: .72rem; }
+  .picks ol { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: pick; }
+  .picks li { counter-increment: pick; position: relative; padding: 14px 0 14px 44px; border-top: 1px solid var(--line); }
+  .picks li:first-child { border-top: 0; }
+  .picks li::before { content: counter(pick); position: absolute; left: 0; top: 14px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--brand); color: var(--accent); font-weight: 750; font-size: .9rem; }
+  .picks a { display: block; color: var(--ink); font-weight: 700; line-height: 1.35; text-decoration: none; }
+  .picks a:hover { color: var(--link); text-decoration: underline; }
+  .picks p { margin: 4px 0 0; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+  .pick-region { display: inline-block; margin-bottom: 3px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .pick-region.europe { color: var(--europe); } .pick-region.us { color: var(--us); } .pick-region.china { color: var(--neg); }
+  .takeaways li { position: relative; padding-left: 22px; margin: 8px 0; line-height: 1.55; }
+  .takeaways li::before { content: ''; position: absolute; left: 4px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--brand-2); }
+  .verdict { border-left-color: var(--coral); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  .verdict .box-label { color: var(--coral); }
+  .verdict p { margin: 0; font-size: 1.08rem; line-height: 1.6; font-weight: 500; }
+
+  /* Body typography */
+  .article-body { max-width: none; font-size: 1.1rem; line-height: 1.78; }
+  .article-body > :global(p:first-child) { font-size: 1.2rem; line-height: 1.7; color: var(--ink); }
+  .article-body :global(h2) { font-size: 1.45rem; margin: 2.2em 0 .7em; padding-top: 1em; border-top: 1px solid var(--line); }
+  .article-body :global(h3) { font-size: 1.15rem; margin: 1.6em 0 .5em; }
+  .article-body :global(ul), .article-body :global(ol) { padding-left: 1.3em; }
+  .article-body :global(li) { margin: .45em 0; }
+  .article-body :global(li::marker) { color: var(--brand-2); }
+  .article-body :global(strong) { color: var(--ink); }
+  .article-body :global(blockquote) { margin: 1.6em 0; padding: 14px 22px; border-left: 4px solid var(--brand-2); background: var(--surface); border-radius: 0 12px 12px 0; font-size: 1.12rem; color: var(--ink); }
+  .article-body :global(table) { width: 100%; border-collapse: collapse; margin: 1.4em 0; font-size: .96rem; display: block; overflow-x: auto; }
+  .article-body :global(th), .article-body :global(td) { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .article-body :global(th) { background: var(--chip); font-weight: 600; }
+  .article-body :global(em) { color: var(--muted); }
+
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 32px 0; }
+  .pc-col { border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; background: var(--surface); }
+  .pc-col h3 { margin: 0 0 8px; font-size: 1rem; }
+  .pc-col ul { list-style: none; padding: 0; margin: 0; }
+  .pc-col li { padding-left: 22px; position: relative; margin: 6px 0; }
+  .pros { border-top: 3px solid #1f8a4c; }
+  .cons { border-top: 3px solid var(--neg); }
+  .pros li::before { content: '+'; position: absolute; left: 4px; color: #1f8a4c; font-weight: 800; }
+  .cons li::before { content: '–'; position: absolute; left: 4px; color: var(--neg); font-weight: 800; }
+  @media (max-width: 640px) { .pc { grid-template-columns: 1fr; } }
+
+  .sources { margin-top: 40px; padding: 18px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .sources h2 { margin: 0 0 10px; font-size: 1.1rem; }
+  .sources ol { margin: 0 0 10px; padding-left: 22px; }
+  .sources li { margin: 6px 0; }
+  .sources li a { font-weight: 600; margin-right: 8px; }
+  .sources li .meta { word-break: break-all; }
+
+  .article-aside { position: sticky; top: 20px; display: grid; gap: 18px; }
+  .side-box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; box-shadow: var(--shadow); }
+  .side-box h2 { margin: 0 0 10px; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--brand-2); }
+  .side-box dl { margin: 0; }
+  .side-box dl div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .side-box dl div:last-child { border-bottom: 0; }
+  .side-box dt { font-size: .8rem; color: var(--muted); }
+  .side-box dd { margin: 2px 0 0; font-weight: 600; line-height: 1.4; }
+  .tb-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+  .tb-head > div { display: flex; flex-direction: column; gap: 2px; }
+  .tb-name { font-weight: 700; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+  .tb-name:hover { color: var(--link); }
+  .tb-visit { display: block; text-align: center; margin-top: 12px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none; padding: 10px 16px; border-radius: 999px; }
+  .tb-visit:hover { background: var(--brand-2); }
+  .tb-profile { display: block; margin-top: 10px; font-size: .88rem; font-weight: 600; color: var(--link); text-decoration: none; }
+  .tb-profile:hover { text-decoration: underline; }
+  .side-tools, .side-news { list-style: none; margin: 0; padding: 0; }
+  .side-tools li { display: flex; gap: 10px; align-items: center; padding: 7px 0; }
+  .side-tools li div { display: flex; flex-direction: column; }
+  .side-tools a, .side-news a { font-weight: 600; color: var(--ink); text-decoration: none; line-height: 1.35; }
+  .side-tools a:hover, .side-news a:hover { color: var(--link); }
+  .side-news li { padding: 9px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+  .side-news li:last-child { border-bottom: 0; }
+  @media (max-width: 960px) { .article-aside { position: static; } }
+
+  .related-news { margin-top: 56px; }
+  .sponsored-note { background: var(--spon-bg); color: var(--spon); padding: 12px 16px; border-radius: var(--radius); }
+</style>

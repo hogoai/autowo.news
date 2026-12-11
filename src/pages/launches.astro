@@ -1,0 +1,14 @@
+---
+import { TOPIC, REGION_LIST } from '../consts';
+import Base from '../layouts/Base.astro';
+import ArticleList from '../components/ArticleList.astro';
+import { getArticles } from '../lib/content';
+
+const entries = await getArticles('launch');
+---
+
+<Base title="Product Launches" description={`New ${TOPIC} products from ${REGION_LIST}.`}>
+  <h1>Product Launches</h1>
+  <p class="lead">New {TOPIC} products from {REGION_LIST}, introduced when they go live.</p>
+  <ArticleList entries={entries} empty="The first launch stories are on their way." />
+</Base>

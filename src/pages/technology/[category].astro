@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import { getArticles } from '../../lib/content';
+import { label, SITE, TOPIC, ucfirst } from '../../consts';
+export async function getStaticPaths() {
+  const entries = await getArticles('technology');
+  return [...new Set(entries.map(a => a.data.category))].map(category => ({params: {category}, props: {entries: entries.filter(a => a.data.category === category)}}));
+}
+const { category } = Astro.params;
+const { entries } = Astro.props;
+const name = label(category!);
+---
+<Base title={`${name} Technology`} description={`Technical analysis of ${name} on ${SITE.title}.`}>
+  <p><a href="/technology/">{ucfirst(TOPIC)} Technology</a></p>
+  <h1>{name}</h1>
+  <ArticleList entries={entries} />
+</Base>

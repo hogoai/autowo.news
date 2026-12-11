@@ -1,0 +1,13 @@
+---
+import ToolCategoryPage from '../../components/ToolCategoryPage.astro';
+import { TOOL_CATEGORIES, DIR } from '../../consts';
+import { getTools } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const tools = await getTools();
+  return TOOL_CATEGORIES.filter((c) => tools.some((t) => t.data.category === c)).map((category) => ({ params: { dir: DIR.slug, category } }));
+}
+const category = Astro.params.category as (typeof TOOL_CATEGORIES)[number];
+---
+
+<ToolCategoryPage category={category} />

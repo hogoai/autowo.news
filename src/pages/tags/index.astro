@@ -1,0 +1,21 @@
+---
+import { SITE } from '../../consts';
+import Base from '../../layouts/Base.astro';
+import { getAllTags } from '../../lib/content';
+
+const tags = [...(await getAllTags()).entries()].sort((a, b) => b[1].count - a[1].count);
+---
+
+<Base title="Tags" description={`Browse ${SITE.title} by company, product and topic.`}>
+  <h1>Tags</h1>
+  <p class="lead">Companies, models and topics we cover.</p>
+  {tags.length ? (
+    <ul class="tag-list">
+      {tags.map(([slug, t]) => (
+        <li><a href={`/tags/${slug}/`}>{t.name} <span class="meta">({t.count})</span></a></li>
+      ))}
+    </ul>
+  ) : (
+    <p class="empty">No tags yet.</p>
+  )}
+</Base>

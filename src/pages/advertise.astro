@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, CONFIG, DIR, TOPIC, REGION_LIST } from '../consts';
+---
+
+<Base title="Advertise" description={`Reach readers following ${TOPIC} in ${REGION_LIST}.`}>
+  <div class="prose">
+    <h1>Advertise with {SITE.title}</h1>
+    <p class="lead">{CONFIG.advertise.intro}</p>
+
+    <h2>Options</h2>
+    <ul>
+      <li><strong>Sponsored articles</strong>: a product story or interview, written to our editorial standards and clearly labelled <em>Sponsored</em>.</li>
+      <li><strong>Sponsored {DIR.singular.split(' ').pop()} listing</strong>: a page in our {DIR.title}, marked <em>Sponsored</em>.</li>
+      <li><strong>Banner</strong>: a labelled <em>Advertisement</em> on the homepage or at the end of articles.</li>
+      <li><strong>Product launch coverage</strong>: we consider launches for independent coverage on their news value; this cannot be bought.</li>
+    </ul>
+
+    <h2>Our rules</h2>
+    <ul>
+      <li>Paid content is always labelled and kept separate from independent reporting.</li>
+      <li>Advertisers have no influence on our news coverage, reviews or rankings.</li>
+      <li>When we write about products made by {SITE.title} or related companies, we say so.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Email: <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+  </div>
+</Base>

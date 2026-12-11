@@ -1,0 +1,43 @@
+---
+// Sub-category pages, e.g. /tools/coding/app-builders/ (only for categories with 2+ sub-categories in use).
+// Sub-categories that moved to another category keep their old URL as a redirect page
+// (canonical + meta refresh, noindex, excluded from the sitemap).
+import ToolCategoryPage from '../../../components/ToolCategoryPage.astro';
+import { TOOL_CATEGORIES, MOVED_TOOL_SUBCATEGORIES, DIR } from '../../../consts';
+import { getTools, subcategoriesInUse } from '../../../lib/content';
+
+export async function getStaticPaths() {
+  const tools = await getTools();
+  const pages = TOOL_CATEGORIES.flatMap((category) =>
+    subcategoriesInUse(category, tools).map((s) => ({ params: { dir: DIR.slug, category, sub: s.id }, props: { redirect: undefined } })),
+  );
+  const moved = MOVED_TOOL_SUBCATEGORIES.map((m) => ({
+    params: { dir: DIR.slug, category: m.from.category, sub: m.from.sub },
+    props: { redirect: `/${DIR.slug}/${m.to.category}/${m.to.sub}/` },
+  }));
+  return [...pages, ...moved];
+}
+const { category, sub } = Astro.params as { category: (typeof TOOL_CATEGORIES)[number]; sub: string };
+const { redirect } = Astro.props as { redirect?: string };
+---
+
+{
+  redirect ? (
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <title>Moved</title>
+        <meta name="robots" content="noindex" />
+        <link rel="canonical" href={new URL(redirect, Astro.site)} />
+        <meta http-equiv="refresh" content={`0; url=${redirect}`} />
+      </head>
+      <body>
+        <p>
+          This page has moved to <a href={redirect}>{redirect}</a>.
+        </p>
+      </body>
+    </html>
+  ) : (
+    <ToolCategoryPage category={category} subcategory={sub} />
+  )
+}

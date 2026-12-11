@@ -1,0 +1,65 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:          # build-check every PR, so a broken article never reaches main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.repository != 'hogoai/wo-media'
+        with:
+          path: ./dist
+
+  # The template repository itself (hogoai/wo-media) is only build-checked, never deployed.
+  deploy:
+    if: github.event_name != 'pull_request' && github.repository != 'hogoai/wo-media'
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # Tell Bing (and other IndexNow search engines) about all pages after each deploy.
+  # Runs only when site.config has an indexNowKey (the site then serves /indexnow.json with it).
+  indexnow:
+    if: github.event_name != 'pull_request'
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit URLs to IndexNow
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          sleep 30
+          BASE="${SITE_URL%/}"
+          CONF=$(curl -fsSL "$BASE/indexnow.json")
+          if [ "$CONF" = "{}" ]; then echo "No IndexNow key configured"; exit 0; fi
+          curl -fsSL "$BASE/sitemap-0.xml" | grep -o '<loc>[^<]*</loc>' | sed -e 's/<loc>//' -e 's/<\/loc>//' | head -10000 > urls.txt
+          JSON=$(CONF="$CONF" python3 -c 'import os,json; c=json.loads(os.environ["CONF"]); c["urlList"]=[l.strip() for l in open("urls.txt") if l.strip()]; print(json.dumps(c))')
+          curl -sS -o /dev/null -w "IndexNow HTTP %{http_code}\n" -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' --data "$JSON"

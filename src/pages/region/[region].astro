@@ -1,0 +1,31 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { REGIONS, REGION_FOCUS, label, DIR, TOPIC, ucfirst } from '../../consts';
+import { getArticles, getTools } from '../../lib/content';
+
+export function getStaticPaths() {
+  return REGIONS.map((region) => ({ params: { region } }));
+}
+
+const { region } = Astro.params as { region: string };
+const name = label(region);
+const entries = (await getArticles()).filter((a) => a.data.region === region);
+const tools = (await getTools()).filter((t) => t.data.region === region);
+
+const intros: Record<string, string> = Object.fromEntries(Object.entries(REGION_FOCUS).map(([k, v]) => [k, v.intro]));
+---
+
+<Base title={`${ucfirst(TOPIC)} in ${name}`} description={intros[region]}>
+  <h1>{ucfirst(TOPIC)} in {name}</h1>
+  <p class="lead">{intros[region]}</p>
+  <ArticleList entries={entries} />
+
+  {tools.length > 0 && (
+    <>
+      <h2>{DIR.short} from {name}</h2>
+      <div class="grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+    </>
+  )}
+</Base>

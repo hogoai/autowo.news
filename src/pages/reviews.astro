@@ -1,0 +1,14 @@
+---
+import { DIR, REGION_LIST } from '../consts';
+import Base from '../layouts/Base.astro';
+import ArticleList from '../components/ArticleList.astro';
+import { getArticles } from '../lib/content';
+
+const entries = await getArticles('review');
+---
+
+<Base title="Reviews" description={`Hands-on reviews of ${DIR.plural} from ${REGION_LIST}.`}>
+  <h1>Reviews</h1>
+  <p class="lead">Hands-on reviews of {DIR.plural} from {REGION_LIST}.</p>
+  <ArticleList entries={entries} empty="The first reviews are on their way." />
+</Base>

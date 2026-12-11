@@ -1,0 +1,361 @@
+---
+import Base from '../layouts/Base.astro';
+import ArticleCard from '../components/ArticleCard.astro';
+import ArticleList from '../components/ArticleList.astro';
+import ToolCard from '../components/ToolCard.astro';
+import { SITE, formatDate, label, TOOL_CATEGORIES, TOOL_CATEGORY_INFO, DIR, CONFIG, FOCUS_REGIONS, TOPIC, REGION_LIST_LONG, ucfirst } from '../consts';
+import AdSlot from '../components/AdSlot.astro';
+import { getArticles, getTools } from '../lib/content';
+
+const H = CONFIG.home;
+const articles = await getArticles();
+const news = articles.filter((article) => article.data.kind === 'news');
+const topStories = news.slice(0, 6);
+const [leadStory, ...otherTop] = topStories;
+// Lead story with two headlines beside it, then a row of three more stories
+const supportingStories = otherTop.slice(0, 2);
+const moreTopStories = otherTop.slice(2);
+// Each story appears only once on the homepage: Top Stories first, then the
+// region columns pick from the rest, and Latest News shows whatever is left.
+const shown = new Set(topStories.map((article) => article.id));
+const technology = articles.filter((article) => article.data.kind === 'technology').slice(0, 3);
+const reviews = articles.filter((article) => article.data.kind === 'review').slice(0, 3);
+const weekly = articles.find((article) => article.data.kind === 'weekly');
+// Featured tools (incl. our own products, marked as such) first, then the rest alphabetically
+const allTools = await getTools();
+const tools = [...allTools].sort((a, b) => Number(b.data.featured) - Number(a.data.featured)).slice(0, 6);
+// Tool finder in the hero: every category with its tool count
+// Short names (site.config → directory.categories[].short) so the chips fit in the hero panel
+const toolCategories = TOOL_CATEGORIES.map((id) => ({ id, name: TOOL_CATEGORY_INFO[id]!.short, icon: TOOL_CATEGORY_INFO[id]!.icon, count: allTools.filter((t) => t.data.category === id).length })).filter((c) => c.count > 0);
+
+const regions = FOCUS_REGIONS.map((r) => ({ slug: r.id, name: r.name, note: r.focus })).map((region) => ({
+  ...region,
+  entries: news.filter((article) => article.data.region === region.slug && !shown.has(article.id)).slice(0, 2),
+}));
+// Latest News: the six most recent stories after the Top Stories (may also appear as a headline in a region column)
+const latest = news.filter((article) => !topStories.some((top) => top.id === article.id)).slice(0, 6);
+---
+
+<Base jsonLd={{
+  '@type': 'WebSite',
+  '@id': `${SITE.url}/#website`,
+  name: SITE.title,
+  alternateName: [CONFIG.brandName, ...(CONFIG.alternateNames ?? [])],
+  url: SITE.url,
+  inLanguage: 'en',
+  publisher: { '@id': `${SITE.url}/#organization` },
+  potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/search/?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
+}} title={H.seoTitle} description={H.seoDescription}>
+  <section class="hero bleed intelligence-hero">
+    <div class="hero-grid">
+      <div class="hero-copy">
+      <p class="hero-kicker">{H.kicker}</p>
+      <h1>{H.title}<br /><em>{H.titleEm}</em></h1>
+      <p class="lead">{H.lead}</p>
+      <div class="hero-links">
+        <a class="primary" href="#top-stories">Read the top stories <span aria-hidden="true">↗</span></a>
+        <a href={`/${DIR.slug}/`}>Explore {DIR.plural} <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="hero-regions">{FOCUS_REGIONS.map((r, i) => <>{i > 0 && <i></i>}<span>{r.name}</span></>)}</p>
+      </div>
+      <aside class="tool-finder" aria-labelledby="finder-title">
+        <p class="finder-kicker" id="finder-title">{DIR.finderTitle}</p>
+        <form class="finder-search" action={`/${DIR.slug}/`} method="get" role="search">
+          <label class="sr-only" for="finder-q">Search {allTools.length} {DIR.plural}</label>
+          <input id="finder-q" name="q" type="search" placeholder={`Search ${allTools.length} ${DIR.plural}…`} autocomplete="off" />
+          <button type="submit" aria-label={`Search ${DIR.short.toLowerCase()}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z M15.5 15.5 20 20" /></svg></button>
+        </form>
+        <ul class="finder-cats">
+          {toolCategories.map((c) => (
+            <li><a href={`/${DIR.slug}/${c.id}/`} title={label(c.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={c.icon} /></svg><span>{c.name}</span><small>{c.count}</small></a></li>
+          ))}
+        </ul>
+        <a class="finder-all" href={`/${DIR.slug}/`}>Browse the full directory <span aria-hidden="true">→</span></a>
+      </aside>
+    </div>
+  </section>
+
+  <section id="top-stories" class="home-section" aria-labelledby="top-stories-title">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">The stories to know</p>
+        <h2 id="top-stories-title">Top Stories</h2>
+      </div>
+      <a href="/news/">All news <span aria-hidden="true">→</span></a>
+    </div>
+
+    {leadStory ? (
+      <div class="top-stories">
+        <div class="top-story-feature"><ArticleCard entry={leadStory} lead /></div>
+        {supportingStories.length > 0 && (
+          <div class="top-story-stack">
+            {supportingStories.map((entry) => <ArticleCard entry={entry} />)}
+          </div>
+        )}
+      </div>
+    ) : (
+      <p class="empty">No articles yet — check back soon.</p>
+    )}
+    {moreTopStories.length > 0 && (
+      <div class="grid top-story-row">{moreTopStories.map((entry) => <ArticleCard entry={entry} />)}</div>
+    )}
+  </section>
+
+  <section class="home-section" aria-labelledby="tools-title">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">{DIR.discoverKicker}</p>
+        <h2 id="tools-title">Discover {DIR.navLabel}</h2>
+      </div>
+      <a href={`/${DIR.slug}/`}>Explore the directory <span aria-hidden="true">→</span></a>
+    </div>
+    {tools.length ? (
+      <div class="grid tools-grid">{tools.map((tool) => <ToolCard tool={tool} />)}</div>
+    ) : (
+      <p class="empty">The {DIR.title.toLowerCase()} is coming soon.</p>
+    )}
+  </section>
+
+  {reviews.length > 0 && (
+    <section class="home-section" aria-labelledby="reviews-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Hands-on perspectives</p>
+          <h2 id="reviews-title">Reviews</h2>
+        </div>
+        <a href="/reviews/">All reviews <span aria-hidden="true">→</span></a>
+      </div>
+      <ArticleList entries={reviews} />
+    </section>
+  )}
+
+  {technology.length > 0 && (
+    <section class="home-section" aria-labelledby="technology-title">
+      <div class="section-head"><h2 id="technology-title">{ucfirst(TOPIC)} Technology</h2><a href="/technology/">All technology →</a></div>
+      <div class="grid">{technology.map((entry) => <ArticleCard entry={entry} />)}</div>
+    </section>
+  )}
+  <section class="home-section region-section" aria-labelledby="regions-title">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">One industry, many perspectives</p>
+        <h2 id="regions-title">{H.regionsTitle}</h2>
+      </div>
+      <span class="section-note">Reporting across {FOCUS_REGIONS.length === 3 ? 'three' : FOCUS_REGIONS.length} regions</span>
+    </div>
+
+    <div class="region-columns">
+      {regions.map((region) => (
+        <section class:list={['region-column', region.slug]} style={`--region-tone: var(--${region.slug})`} aria-labelledby={`region-${region.slug}`}>
+          <div class="region-column-head">
+            <span class="region-mark" aria-hidden="true"></span>
+            <h3 id={`region-${region.slug}`}>{region.name}</h3>
+            <a href={`/region/${region.slug}/`} aria-label={`More ${region.name} ${TOPIC} news`}>View all <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="region-note">{region.note}</p>
+          {region.entries.length ? (
+            <div class="region-stories">
+              {region.entries.map((entry) => (
+                <a class="region-story" href={`/news/${entry.id}/`}>
+                  <span class="region-story-meta">{label(entry.data.category)} <span aria-hidden="true">·</span> {formatDate(entry.data.date)}</span>
+                  <span class="region-story-title">{entry.data.title}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p class="empty region-empty">Regional coverage is coming soon.</p>
+          )}
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="latest-title">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">The latest from our newsroom</p>
+        <h2 id="latest-title">Latest News</h2>
+      </div>
+      <a href="/news/">Browse the newsroom <span aria-hidden="true">→</span></a>
+    </div>
+    {latest.length ? (
+      <div class="grid latest-grid">{latest.map((entry) => <ArticleCard entry={entry} />)}</div>
+    ) : (
+      <p class="empty">All current stories are shown above. <a href="/news/">Browse the newsroom →</a></p>
+    )}
+  </section>
+
+
+
+
+  <AdSlot placement="home" />
+
+  <section class="weekly-panel" aria-labelledby="weekly-title">
+    <div class="weekly-copy">
+      <p class="section-kicker">A clearer view of what matters</p>
+      <h2 id="weekly-title">{CONFIG.weekly.name}</h2>
+      {weekly ? (
+        <p>{weekly.data.description}</p>
+      ) : (
+        <p>A concise view of the week in {TOPIC} across {REGION_LIST_LONG}. The first edition is coming soon.</p>
+      )}
+    </div>
+    <a class="weekly-link" href="/weekly/">{weekly ? 'Read this week’s edition' : 'Visit the weekly page'} <span aria-hidden="true">→</span></a>
+  </section>
+</Base>
+
+<script>
+  // The hero has its own large tool search. While it is on screen, hide the header search
+  // so two search boxes don't sit next to each other; it comes back once you scroll past.
+  const finder = document.querySelector('.tool-finder');
+  const root = document.documentElement;
+  if (finder && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => root.classList.toggle('finder-visible', e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' }).observe(finder);
+  }
+  // "/" focuses the hero search while the header search is hidden
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || !root.classList.contains('finder-visible')) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    (document.getElementById('finder-q') as HTMLInputElement | null)?.focus();
+  }, true);
+</script>
+
+<style is:global>
+  .header-search { transition: opacity .2s ease, visibility .2s ease; }
+  html.finder-visible .header-search { opacity: 0; visibility: hidden; pointer-events: none; }
+</style>
+
+<style>
+  .intelligence-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-bottom: 20px;
+    background:
+      radial-gradient(800px 400px at 88% 10%, rgba(107, 178, 255, .2), transparent 62%),
+      radial-gradient(720px 460px at 7% 120%, rgba(47, 105, 173, .35), transparent 62%),
+      linear-gradient(118deg, var(--hero-from) 0%, var(--brand) 55%, var(--hero-to) 100%);
+  }
+
+  .hero-kicker, .section-kicker {
+    margin: 0 0 8px;
+    color: color-mix(in srgb, var(--accent) 55%, var(--brand));
+    font-size: .73rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .hero-kicker { color: color-mix(in srgb, var(--accent) 80%, #9fb2c4); }
+  .intelligence-hero { padding-top: clamp(28px, 3.6vw, 48px); padding-bottom: clamp(26px, 3.4vw, 44px); }
+  .intelligence-hero h1 { max-width: none; margin: 0 0 12px; font-size: clamp(2.2rem, 4.4vw, 3.5rem); line-height: 1.02; letter-spacing: -.045em; }
+  .intelligence-hero h1 em { color: var(--accent); }
+  .intelligence-hero .lead { max-width: 64ch; margin-bottom: 20px; font-size: clamp(1.05rem, 1.6vw, 1.2rem); }
+  .intelligence-hero .hero-links { gap: 12px; }
+  .intelligence-hero .hero-links a { min-height: 46px; padding: 10px 18px; }
+  .intelligence-hero .hero-links a.primary { background: color-mix(in srgb, var(--accent) 60%, #fff); border-color: color-mix(in srgb, var(--accent) 60%, #fff); color: var(--brand); }
+  .intelligence-hero .hero-links a.primary:hover { background: #fff; border-color: #fff; }
+  .hero-regions { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: rgba(235, 244, 252, .67); font-size: .82rem; letter-spacing: .04em; }
+  .hero-regions i { width: 3px; height: 3px; border-radius: 50%; background: var(--accent); }
+
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+  .tool-finder { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 20px; backdrop-filter: blur(6px); }
+  .finder-kicker { margin: 0 0 10px; color: color-mix(in srgb, var(--accent) 80%, #9fb2c4); font-size: .73rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .finder-search { display: flex; align-items: center; background: #fff; border-radius: 999px; padding: 4px 4px 4px 16px; margin-bottom: 14px; }
+  .finder-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: .95rem; color: var(--brand); padding: 8px 0; }
+  .finder-search button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .finder-search svg, .finder-cats svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .finder-cats { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .finder-cats a { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.06); color: color-mix(in srgb, var(--accent) 12%, #fff); text-decoration: none; font-size: .84rem; font-weight: 500; line-height: 1.2; transition: background .15s; }
+  .finder-cats a:hover { background: rgba(255,255,255,.16); }
+  .finder-cats svg { flex: none; color: var(--accent); }
+  .finder-cats span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .finder-cats small { color: rgba(234,244,253,.55); font-size: .75rem; }
+  .finder-all { color: color-mix(in srgb, var(--accent) 60%, #fff); font-size: .88rem; font-weight: 600; text-decoration: none; }
+  .finder-all:hover { color: #fff; }
+
+  .home-section { margin-top: clamp(42px, 6vw, 68px); }
+  .home-section .section-head { margin-bottom: 18px; }
+  .home-section .section-head h2, .weekly-panel h2 { margin: 0; font-size: clamp(1.55rem, 2.5vw, 2rem); line-height: 1.15; letter-spacing: -.025em; }
+  .home-section .section-head a { align-self: end; padding-bottom: 3px; }
+  .home-section .section-kicker { margin-bottom: 5px; }
+  .section-note { color: var(--muted); font-size: .9rem; }
+
+  .top-stories { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 18px; align-items: stretch; }
+  .top-story-feature :global(.card.lead) { grid-column: auto; height: 100%; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-content: stretch; }
+  .top-story-feature :global(.card.lead .card-cover) { min-height: 320px; aspect-ratio: auto; }
+  .top-story-feature :global(.card.lead .card-body) { justify-content: center; }
+  .top-story-row { margin-top: 18px; }
+  .top-story-stack { display: grid; grid-auto-rows: 1fr; gap: 18px; }
+  .top-story-stack :global(.card-cover) { display: none; }
+  .top-story-stack :global(.card:has(.card-cover)) { gap: 0; }
+  .top-story-stack :global(.card-body) { padding: clamp(18px, 2.2vw, 26px); }
+
+  .region-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .region-column { --region-tone: var(--link); display: flex; flex-direction: column; min-height: 100%; padding: 20px; border: 1px solid var(--line); border-top: 3px solid var(--region-tone); border-radius: var(--radius); background: var(--surface); }
+  .region-column-head { display: flex; align-items: center; gap: 9px; }
+  .region-mark { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--region-tone); }
+  .region-column-head h3 { flex: 1; margin: 0; font-size: 1.08rem; line-height: 1.3; }
+  .region-column-head > a { color: var(--muted); font-size: .82rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .region-column-head > a:hover { color: var(--region-tone); }
+  .region-note { min-height: 48px; margin: 10px 0 15px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+  .region-stories { display: grid; gap: 12px; margin-top: auto; }
+  .region-story { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+  .region-story:hover .region-story-title { color: var(--region-tone); }
+  .region-story-meta { color: var(--muted); font-size: .73rem; font-weight: 600; letter-spacing: .02em; }
+  .region-story-title { font-family: var(--head); font-size: .94rem; font-weight: 650; line-height: 1.35; transition: color .15s; }
+  .region-empty { font-size: .9rem; }
+
+  .latest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tools-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .weekly-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: clamp(48px, 7vw, 78px); padding: clamp(24px, 4vw, 40px); border: 1px solid color-mix(in srgb, var(--accent) 17%, transparent); border-radius: 18px; background: linear-gradient(118deg, #0b2037, #123351); color: color-mix(in srgb, var(--accent) 6%, #fff); }
+  .weekly-panel .section-kicker { color: color-mix(in srgb, var(--accent) 80%, #9fb2c4); }
+  .weekly-panel p:not(.section-kicker) { max-width: 62ch; margin: 10px 0 0; color: rgba(243, 248, 252, .72); }
+  .weekly-link { flex: none; display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid rgba(243, 248, 252, .38); border-radius: 999px; color: #fff; font-size: .9rem; font-weight: 650; text-decoration: none; transition: background .15s, border-color .15s; }
+  .weekly-link:hover { border-color: color-mix(in srgb, var(--accent) 60%, #fff); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  @media (max-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .top-stories { grid-template-columns: 1fr; }
+    .top-story-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+    .region-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .region-column:last-child { grid-column: 1 / -1; }
+    .region-column:last-child .region-stories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .latest-grid, .tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 680px) {
+    .finder-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .intelligence-hero { margin-bottom: 4px; }
+    .intelligence-hero h1 { font-size: clamp(2.1rem, 10vw, 3rem); }
+    .hero-regions { gap: 7px; flex-wrap: wrap; font-size: .74rem; }
+    .top-stories { grid-template-columns: 1fr; }
+    .top-story-feature :global(.card.lead) { grid-template-columns: 1fr; align-content: start; }
+    .top-story-feature :global(.card.lead .card-cover) { min-height: 0; aspect-ratio: 1200 / 630; }
+    .top-story-feature :global(.card.lead .card-body) { justify-content: flex-start; }
+    .top-story-stack { grid-auto-rows: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .top-story-stack :global(.card-body) { padding: 16px; }
+    .top-story-stack :global(.card h3) { font-size: 1rem; }
+    .top-story-stack :global(.card p) { font-size: .86rem; }
+    .region-columns { grid-template-columns: 1fr; }
+    .region-column:last-child { grid-column: auto; }
+    .region-column:last-child .region-stories { grid-template-columns: 1fr; }
+    .region-note { min-height: 0; }
+    .latest-grid { grid-template-columns: 1fr; }
+    .tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .tools-grid .card { padding: 16px; }
+    .weekly-panel { align-items: flex-start; flex-direction: column; gap: 20px; }
+    .section-note { display: none; }
+  }
+
+  @media (max-width: 420px) {
+    .top-story-stack, .tools-grid { grid-template-columns: 1fr; }
+    .top-story-stack :global(.card p) { display: none; }
+    .tools-grid .card { padding: 18px; }
+  }
+</style>
+

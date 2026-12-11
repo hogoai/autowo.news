@@ -1,0 +1,23 @@
+---
+import { DIR, SITE, ucfirst } from '../consts';
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found" description={`This page does not exist on ${SITE.title}.`} noindex>
+  <div class="prose">
+    <h1>Page not found</h1>
+    <p class="lead">The page you were looking for doesn’t exist or has moved.</p>
+    <form class="nf-search" action="/search/" method="get" role="search">
+      <label for="nf-q" class="sr-only">Search {SITE.title}</label>
+      <input id="nf-q" type="search" name="q" placeholder={`Search news & ${DIR.short.toLowerCase()}`} />
+      <button type="submit">Search</button>
+    </form>
+    <p><a href="/">Go to the homepage →</a> · <a href="/news/">Latest news</a> · <a href={`/${DIR.slug}/`}>{ucfirst(DIR.plural)}</a></p>
+  </div>
+</Base>
+
+<style>
+  .nf-search { display: flex; gap: 10px; margin: 18px 0 24px; max-width: 520px; }
+  .nf-search input { flex: 1; min-height: 46px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }
+  .nf-search button { min-height: 46px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+</style>

@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { tagSlug, DIR, SITE } from '../../consts';
+import { getAllTags, getArticles, getTools } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const tags = await getAllTags();
+  return [...tags.entries()].map(([tag, t]) => ({ params: { tag }, props: { name: t.name } }));
+}
+
+const { tag } = Astro.params as { tag: string };
+const { name } = Astro.props;
+const hasTag = (tags: string[]) => tags.some((t) => tagSlug(t) === tag);
+const entries = (await getArticles()).filter((a) => hasTag(a.data.tags));
+const tools = (await getTools()).filter((t) => hasTag(t.data.tags));
+---
+
+<Base title={name} description={`All ${SITE.title} coverage tagged ${name}.`}>
+  <p class="meta"><a href="/tags/">Tags</a> /</p>
+  <h1>{name}</h1>
+  <ArticleList entries={entries} empty="No articles with this tag yet." />
+  {tools.length > 0 && (
+    <>
+      <h2>{DIR.short}</h2>
+      <div class="grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+    </>
+  )}
+</Base>

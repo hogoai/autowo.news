@@ -1,0 +1,18 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import ArticleCard from './ArticleCard.astro';
+
+interface Props {
+  entries: CollectionEntry<'news'>[];
+  empty?: string;
+}
+const { entries, empty = 'No articles yet — check back soon.' } = Astro.props;
+---
+
+{entries.length ? (
+  <div class="grid">
+    {entries.map((entry) => <ArticleCard entry={entry} />)}
+  </div>
+) : (
+  <p class="empty">{empty}</p>
+)}

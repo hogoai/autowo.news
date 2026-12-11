@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleList from '../../components/ArticleList.astro';
+import { getArticles } from '../../lib/content';
+import { label, TOPIC, CONFIG, ucfirst } from '../../consts';
+const entries = await getArticles('technology');
+const topics = [...new Set(entries.map(a => a.data.category))];
+---
+<Base title={`${ucfirst(TOPIC)} Technology`} description={CONFIG.technology.description}>
+  <h1>{ucfirst(TOPIC)} Technology</h1>
+  <p class="lead">{CONFIG.technology.lead}</p>
+  <div class="badges" style="margin-bottom:24px">
+    {topics.map(c => <a class="badge" href={`/technology/${c}/`}>{label(c)}</a>)}
+  </div>
+  <ArticleList entries={entries} />
+</Base>

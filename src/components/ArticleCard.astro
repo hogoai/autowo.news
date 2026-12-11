@@ -1,0 +1,30 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { label, formatDate } from '../consts';
+import Cover from './Cover.astro';
+import { logoFor } from '../lib/logo';
+
+interface Props {
+  entry: CollectionEntry<'news'>;
+  lead?: boolean; // large featured card spanning the full row
+}
+const { entry, lead = false } = Astro.props;
+const d = entry.data;
+const logo = logoFor(d.logoDomain);
+---
+
+<article class:list={['card', { lead }]}>
+  <Cover id={entry.id} category={d.category} region={d.region} image={d.image} alt={d.imageAlt} logo={logo} logoAlt={d.logoDomain ? `${d.logoDomain} logo` : ''} class="card-cover" />
+  <div class="card-body">
+  <div class="badges">
+    {d.kind !== 'news' && <span class="badge kind">{label(d.kind)}</span>}
+    <a class:list={['badge', d.region]} href={`/region/${d.region}/`}>{label(d.region)}</a>
+    <a class="badge" href={`/category/${d.category}/`}>{label(d.category)}</a>
+    {d.sponsored && <span class="badge sponsored">Sponsored</span>}
+    {d.affiliated && <span class="badge affiliated">Own product</span>}
+  </div>
+  <h3><a href={`/news/${entry.id}/`}>{d.title}</a></h3>
+  <p>{d.description}</p>
+  <span class="meta">{formatDate(d.date)}</span>
+  </div>
+</article>
