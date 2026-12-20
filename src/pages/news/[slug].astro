@@ -5,6 +5,7 @@ import Cover from '../../components/Cover.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import ToolLogo from '../../components/ToolLogo.astro';
 import { logoFor, domainOf } from '../../lib/logo';
+import { shareImage } from '../../lib/share';
 import { relatedArticles } from '../../lib/related';
 import ArticleList from '../../components/ArticleList.astro';
 import { SITE, label, tagSlug, formatDate, formatRange, DIR, CONFIG } from '../../consts';
@@ -44,7 +45,7 @@ const jsonLd: Record<string, unknown>[] = [
     dateModified: (d.updated ?? d.date).toISOString(),
     url,
     mainEntityOfPage: url,
-    image: [new URL(d.image ?? '/og-default.jpg', Astro.site).toString()],
+    image: [new URL(shareImage(d.image) ?? '/og-default.jpg', Astro.site).toString()],
     author: { '@type': 'Organization', name: d.author, url: SITE.url },
     publisher: { '@id': `${SITE.url}/#organization` },
     articleSection: label(d.category),
@@ -85,7 +86,7 @@ const share = {
 const hasAside = Boolean(reviewed) || d.facts.length > 0 || relatedTools.length > 0 || moreFromRegion.length > 0;
 ---
 
-<Base title={d.title} description={d.description} type="article" publishedTime={d.date} tags={d.tags} image={d.image} jsonLd={jsonLd}>
+<Base title={d.title} description={d.description} type="article" publishedTime={d.date} tags={d.tags} image={shareImage(d.image)} jsonLd={jsonLd}>
   <article class="article">
     <header class="article-head">
       <nav class="crumbs meta" aria-label="Breadcrumb">
