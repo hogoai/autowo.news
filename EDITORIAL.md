@@ -29,6 +29,7 @@ categories exist — lives in two places:
 - Structure: short news lead → key facts → "Why it matters".
 - Write in our own words. No copied paragraphs, quotes under 15 words, one quote per source at most.
 - Images: generated cover art by default. Own photos or licensed images only, with `imageCredit`.
+- Official manufacturer press photos: keep the generated cover and place the press photo in the article body as a `<figure>` with the credit line the press site requires (for example "Courtesy of Tesla, Inc."), since many press terms exclude cover use. Store them as `public/images/news/<slug>-<model>-press.jpg`, about 1,200 px wide.
 - Company logos: for company news and reviews set `logoDomain` (e.g. `nvidia.com`); the logo appears as an
   avatar on the cover. Tools use the domain of their `website` automatically. Not for stories about
   governments or public bodies (no state emblems).

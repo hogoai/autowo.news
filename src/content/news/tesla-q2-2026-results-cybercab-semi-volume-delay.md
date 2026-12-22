@@ -68,6 +68,16 @@ The company did report progress:
 - **Semi:** production at the new factory in Nevada remains on track to start this year.
 - **Robotaxi:** the service now runs in seven US metropolitan areas, including three cities in Florida added in July. Tesla says its unsupervised robotaxis have driven more than 380,000 miles.
 
+<figure>
+  <img src="/images/news/tesla-q2-2026-cybercab-press.jpg" alt="A gold two-seat Tesla Cybercab parked on a city street lined with brick houses" width="1200" height="896" loading="lazy" />
+  <figcaption>The Cybercab, Tesla’s purpose-built two-seat robotaxi. Photo: Courtesy of Tesla, Inc.</figcaption>
+</figure>
+
+<figure>
+  <img src="/images/news/tesla-q2-2026-semi-press.jpg" alt="A white Tesla Semi truck pulling a trailer on a desert highway" width="1200" height="675" loading="lazy" />
+  <figcaption>The Tesla Semi electric truck. Production at the Nevada factory is due to start this year. Photo: Courtesy of Tesla, Inc.</figcaption>
+</figure>
+
 The language about volume production of the Optimus humanoid robot has also been dropped. Tesla still expects production of the robot to begin later this year.
 
 ## Spending on a large scale
