@@ -59,6 +59,9 @@ export default defineSite({
     intro:
       'solarwo.news covers the solar and storage industry in Europe, the United States and China in English. We help manufacturers, developers and service companies reach installers, buyers and decision-makers across all three regions, especially Chinese companies expanding into Europe.',
   },
+  reviews: {
+    lead: 'Product reviews based on results from public test institutes and laboratories, set against manufacturer claims.',
+  },
 
   fairs: {
     lead: 'The key solar, storage and renewable-energy trade fairs in Europe, the US, China and beyond, with dates, venues and our coverage.',
