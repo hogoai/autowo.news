@@ -103,6 +103,11 @@ export interface SiteConfig {
   };
   advertise: { intro: string }; // first paragraph of /advertise/
 
+  // /reviews/ page. lead: one sentence under the heading that says what is reviewed and how
+  // (e.g. hands-on tests, or reviews built from independent test data). Optional; defaults to
+  // "Hands-on reviews of <directory plural> from <regions>."
+  reviews?: { lead: string };
+
   // Trade fairs page (/trade-fairs/, linked in the footer). Entries live in src/content/fairs/.
   fairs: {
     slug?: string; // URL folder, default "trade-fairs"; e.g. "auto-shows" → /auto-shows/

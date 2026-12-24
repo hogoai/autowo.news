@@ -59,6 +59,9 @@ export default defineSite({
     intro:
       'aiwo.news covers the AI industry in Europe, the United States and China in English. We help AI companies reach founders, developers and decision-makers across all three regions, especially Chinese AI companies expanding internationally.',
   },
+  reviews: {
+    lead: 'Hands-on reviews of AI tools from Europe, the US and China: what they do, how well they work and what they cost.',
+  },
 
   fairs: {
     lead: 'The key AI conferences and trade fairs in Europe, the US, China and beyond, with dates, venues and our coverage.',

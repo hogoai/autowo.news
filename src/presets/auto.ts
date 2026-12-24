@@ -59,6 +59,9 @@ export default defineSite({
     intro:
       'autowo.news covers the automotive industry in Europe, the United States and China in English. We help suppliers, technology companies and carmakers reach engineers, buyers and decision-makers across all three regions, especially Chinese companies expanding into Europe.',
   },
+  reviews: {
+    lead: 'Car reviews built on independent test data — crash tests, measured range, charging and published road tests — set against the manufacturers’ claims. We say in every review how it was done.',
+  },
 
   fairs: {
     slug: 'auto-shows',
