@@ -17,13 +17,13 @@ const allIcon = 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z';
 const href = (c: string) => (mode === 'anchor' ? `#cat-${c}` : `/${DIR.slug}/${c}/`);
 ---
 
-<div class="tool-nav" role="navigation" aria-label="Tool categories" data-mode={mode}>
+<div class="tool-nav" role="navigation" aria-label={`${DIR.short} categories`} data-mode={mode}>
   <p class="tool-nav-title">Categories</p>
   <ul>
     <li>
       <a href={mode === 'anchor' ? '#top' : `/${DIR.slug}/`} class:list={{ active: current === 'all' }} aria-current={current === 'all' ? 'page' : undefined} data-cat="all">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={allIcon} /></svg>
-        <span class="name">All tools</span><span class="count">{total}</span>
+        <span class="name">{DIR.short}</span><span class="count">{total}</span>
       </a>
     </li>
     {cats.map((c) => (
