@@ -78,7 +78,7 @@ const description = `${tools.length} ${(sub ? sub.label : label(category)).toLow
           <div class="grid dir-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
         )}
       </div>
-      <p class="empty" id="no-match" hidden>No tools match these filters.</p>
+      <p class="empty" id="no-match" hidden>No {DIR.categoryNoun} match these filters.</p>
     </div>
   </div>
 </Base>
