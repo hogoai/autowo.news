@@ -50,7 +50,7 @@ In Europe the group sold 821,092 cars and vans, 1.3% fewer than a year earlier. 
 
 ## Electrification
 
-Electrified vehicles, a term that includes full and plug-in hybrids as well as battery-electric cars, made up 52.0% of group sales in Europe, up 8.2 percentage points. Battery-electric cars alone accounted for 18.8%. At the Renault brand the electrified share reached 66.3%, and 26.6% of its European sales were fully electric, up 10.3 points. Dacia reached 30.8% electrified, and more than 80% of Alpine's sales were electric.
+Electrified vehicles, a term that includes full and plug-in hybrids as well as battery-electric cars (see our [guide to hybrid types](/news/hybrid-cars-explained-mild-full-plug-in-range-extender/)), made up 52.0% of group sales in Europe, up 8.2 percentage points. Battery-electric cars alone accounted for 18.8%. At the Renault brand the electrified share reached 66.3%, and 26.6% of its European sales were fully electric, up 10.3 points. Dacia reached 30.8% electrified, and more than 80% of Alpine's sales were electric.
 
 Renault says its residual values are 4 to 13 points higher than those of competitors, and its European order book covered 2.1 months of sales at the end of June. Launches in the first half included the electric Twingo; the Trafic E-Tech electric van follows, and a new Niagara pick-up for Latin America will be unveiled in September.
 
