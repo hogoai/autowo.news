@@ -54,6 +54,8 @@ Europe's car market had a good first half of 2026, and electric cars had a very 
 | Plug-in hybrid | 9.8% | – |
 | Diesel | 7.5% | – |
 
+ACEA's hybrid category includes mild hybrids as well as full hybrids, and mild hybrids cannot really drive on electricity. Our [hybrid explainer](/news/hybrid-cars-explained-mild-full-plug-in-range-extender/) sets out the differences.
+
 A total of 1,220,890 battery-electric cars were registered, 40.5% more than a year before. Petrol and diesel together fell to 29.7%, from 37.8%.
 
 June shows where the trend is heading. Of the 1,147,962 cars registered that month, 270,557 were fully electric, a share of almost 24%. In May, as our [report on those figures](/news/eu-battery-electric-cars-20-percent-market-share-may-2026/) showed, electric cars were still just behind petrol for a single month. June brought another clear step up.
